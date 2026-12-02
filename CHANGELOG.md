@@ -10,7 +10,8 @@ this updated.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- Opening a FindATalk link in Safari on an iPhone now shows an "Open" banner that jumps into the app (or offers the App Store if it isn't installed yet), so shared study plan links no longer leave people stuck in the browser. (Website live immediately; no app build needed.)
 
 ## [1.8.4] — 2026-11-28
 
