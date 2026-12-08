@@ -4784,6 +4784,16 @@
        (openCollectionModalFor) rather than a bespoke save flow, so the
        talks can go into a brand-new list or an existing one exactly like
        anywhere else in the app. -->
+  <div class="modal-overlay" id="announcementModalOverlay" hidden>
+    <div class="modal badge-celebration-modal" role="dialog" aria-modal="true" aria-labelledby="announcementTitle">
+      <span class="secret-modal-glyph">&#128214;</span>
+      <h3 id="announcementTitle"></h3>
+      <p class="modal-copy" id="announcementCopy"></p>
+      <button type="button" class="btn btn-primary" id="announcementGoBtn"></button>
+      <button type="button" class="secret-modal-later" id="announcementDismissBtn">Not now</button>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="sharedListModalOverlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="sharedListModalTitle">
       <div class="modal-header">
@@ -8404,7 +8414,8 @@ function celebrationSurfaceBusy(){
   const rating = document.getElementById('ratingAskModalOverlay');
   const reveal = document.getElementById('journeyRevealModalOverlay');
   const signInAsk = document.getElementById('signInAskModalOverlay'); // idea 90
-  return !!((badge && !badge.hidden) || (ask && !ask.hidden) || (rating && !rating.hidden) || (reveal && !reveal.hidden) || (signInAsk && !signInAsk.hidden));
+  const announcement = document.getElementById('announcementModalOverlay'); // idea 92
+  return !!((announcement && !announcement.hidden) || (badge && !badge.hidden) || (ask && !ask.hidden) || (rating && !rating.hidden) || (reveal && !reveal.hidden) || (signInAsk && !signInAsk.hidden));
 }
 
 /* Idea 76 — rating pre-ask. Native only: the store's own rating sheet
@@ -15691,7 +15702,7 @@ function parseSharedListFromUrl(urlString){
 let sharedListPreviewTalks = [];
 let sharedListPreviewName = '';
 let sharedListPreviewPlan = null;
-function openSharedListModal({name, talks, plan}){
+function openSharedListModal({name, talks, plan, fromApp}){
   sharedListPreviewTalks = talks;
   sharedListPreviewName = name;
   sharedListPreviewPlan = STUDY_PLANS_ENABLED ? (plan || null) : null;
@@ -15703,9 +15714,14 @@ function openSharedListModal({name, talks, plan}){
   document.getElementById('sharedListModalTitle').textContent = name;
   const count = talks.length;
   const hasPlan = !!sharedListPreviewPlan;
-  document.getElementById('sharedListModalSubtitle').textContent = hasPlan
+  const subtitle = document.getElementById('sharedListModalSubtitle');
+  subtitle.textContent = hasPlan
     ? `Someone shared "${name}" with you: ${count} talk${count===1?'':'s'}. They\u2019re using it as a study plan, ${planShareGoalText(sharedListPreviewPlan)}. Want to add it as a plan too?`
     : `Someone shared "${name}" with you — ${count} talk${count===1?'':'s'}. Add ${count===1?'it':'them'} to your own lists?`;
+  // idea 92 — an offer from the app's own pop-up, not from another person.
+  if (fromApp) subtitle.textContent = hasPlan
+    ? `"${name}" from FindATalk: ${count} talk${count===1?'':'s'} as a study plan, ${planShareGoalText(sharedListPreviewPlan)}. Want to add it?`
+    : `"${name}" from FindATalk: ${count} talk${count===1?'':'s'}. Add ${count===1?'it':'them'} to your own lists?`;
   document.getElementById('sharedListJustListBtn').hidden = !hasPlan;
   document.getElementById('sharedListSaveBtn').textContent = hasPlan ? 'Add as a Plan' : 'Add to My Lists';
   document.getElementById('sharedListModalOverlay').hidden = false;
@@ -15754,6 +15770,78 @@ document.getElementById('sharedListJustListBtn').addEventListener('click', ()=>{
   if (!sharedListPreviewTalks.length) return;
   closeSharedListModal();
   addSharedListAsNewList();
+});
+
+/* Idea 92 — remote pop-ups. docs/announcement.json is read live from the
+   site, so a list or study plan can be offered to everyone without a store
+   build. `{}` means nothing to show. Fields: id, start and end
+   ("yyyy-mm-dd", device's local date, inclusive), title, message, button
+   (optional), link (a findatalk.com list or plan share link). Shown once
+   per id. Anything missing, malformed or unreachable shows nothing. */
+const ANNOUNCEMENT_SEEN_KEY = 'findATalkAnnouncementsSeen';
+// Lets launch-time popups and a launch deep link claim the screen first.
+const ANNOUNCEMENT_DELAY_MS = 2500;
+const announcementModalOverlay = document.getElementById('announcementModalOverlay');
+let announcementOffer = null;
+let announcementChecking = false;
+function announcementUrl(){
+  const c = window.Capacitor;
+  return c && c.isNativePlatform && c.isNativePlatform()
+    ? 'https://findatalk.com/announcement.json' // not the copy bundled at build time
+    : './announcement.json';
+}
+function seenAnnouncements(){
+  try { return JSON.parse(localStorage.getItem(ANNOUNCEMENT_SEEN_KEY)) || []; }
+  catch(err){ return []; }
+}
+function announcementList(link){
+  let url;
+  try { url = new URL(link); } catch(err){ return null; }
+  if (url.protocol !== 'https:' || !/^(www\.)?findatalk\.com$/.test(url.hostname)) return null;
+  const parsed = parseSharedListFromUrl(link);
+  if (!parsed) return null;
+  // A link naming talks this copy of the data doesn't have yet waits for the
+  // next launch rather than offering a partial list.
+  const packed = url.searchParams.get('l');
+  const wanted = packed ? unpackListIndices(packed).length : url.searchParams.get('list').split(',').length;
+  return parsed.talks.length === wanted ? parsed : null;
+}
+function maybeShowAnnouncement(a){
+  if (!a || typeof a.id !== 'string' || !a.id || !a.title || !a.message) return;
+  const today = localDateSeed();
+  if (!(today >= a.start && today <= a.end)) return;
+  if (seenAnnouncements().includes(a.id)) return;
+  if (popupShownToday() || document.querySelector('.modal-overlay:not([hidden])')) return; // try again later
+  const list = announcementList(a.link);
+  if (!list) return;
+  announcementOffer = list;
+  document.getElementById('announcementTitle').textContent = a.title;
+  document.getElementById('announcementCopy').textContent = a.message;
+  document.getElementById('announcementGoBtn').textContent = a.button || (list.plan ? 'See the Plan' : 'See the List');
+  announcementModalOverlay.hidden = false;
+  notePopupShownToday();
+  try { localStorage.setItem(ANNOUNCEMENT_SEEN_KEY, JSON.stringify([...seenAnnouncements(), a.id].slice(-20))); } catch(err){ /* ignore */ }
+}
+function checkForAnnouncement(){
+  if (announcementChecking) return; // foreground fires twice on native
+  announcementChecking = true;
+  setTimeout(()=>{
+    fetch(announcementUrl(), {cache:'no-store'})
+      .then(res => res.ok ? res.json() : null)
+      .then(maybeShowAnnouncement)
+      .catch(()=>{ /* offline or bad file — show nothing */ })
+      .finally(()=>{ announcementChecking = false; });
+  }, ANNOUNCEMENT_DELAY_MS);
+}
+function closeAnnouncement(){ announcementModalOverlay.hidden = true; }
+document.getElementById('announcementGoBtn').addEventListener('click', ()=>{
+  closeAnnouncement();
+  if (announcementOffer) openSharedListModal({...announcementOffer, fromApp: true});
+});
+document.getElementById('announcementDismissBtn').addEventListener('click', closeAnnouncement);
+announcementModalOverlay.addEventListener('click', (e)=>{ if (e.target === announcementModalOverlay) closeAnnouncement(); });
+document.addEventListener('keydown', (e)=>{
+  if (e.key === 'Escape' && !announcementModalOverlay.hidden) closeAnnouncement();
 });
 
 /* Shared by both routing paths below (web on-load, native appUrlOpen) —
@@ -19441,6 +19529,8 @@ if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.
     }
   }).catch(()=>{}); // not available on web/unsupported platform — nothing to do
 }
+checkForAnnouncement(); // idea 92
+onForeground(checkForAnnouncement);
 /* Idea 59 — finds whichever of the app's 19 separate modal/popup
    overlays is currently open (at most one ever is, in practice) and
    closes it through its own real close function — same dismiss path as
@@ -19481,6 +19571,7 @@ function closeTopmostModal(){
   if (!overlay('journeyRevealModalOverlay').hidden){ closeJourneyReveal(); return true; }
   if (!overlay('onboardingModalOverlay').hidden){ closeOnboardingModal(); return true; }
   if (!overlay('secretRevealModalOverlay').hidden){ closeSecretRevealModal(); return true; }
+  if (!overlay('announcementModalOverlay').hidden){ closeAnnouncement(); return true; } // idea 92
   if (!overlay('sharedListModalOverlay').hidden){ closeSharedListModal(); return true; }
   if (!overlay('liveMembersModalOverlay').hidden){ closeLiveMembersModal(); return true; }
   if (!overlay('liveShareModalOverlay').hidden){ closeLiveShareModal(); return true; }
