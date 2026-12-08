@@ -1,6 +1,6 @@
 # Next build plan: remote pop-ups (92) and devotional sources (93)
 
-Written 2026-12-08. 92 is built on branch `remote-popups` (not merged, not tested on a phone, no version bump). 93 is not started.
+Written 2026-12-08. 92 is prepped as 1.8.5 on branch `remote-popups` (tested in the iOS Simulator, not on Android; not merged or submitted). 93 is not started.
 
 ## Release order (agreed 2026-12-08: pop-ups first)
 
