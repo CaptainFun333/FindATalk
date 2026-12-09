@@ -729,3 +729,10 @@ iOS keeps only 64 pending local notifications and silently drops the rest; Andro
 Unreads sync through `readUpdatedAt` (a timestamp per key, same `mergeTimestampedSet()` as favorites). `markRead()` and `setManualRead()` both stamp it; without that, another device's union re-adds an unread. `manualReads` entries are pruned after a merge for keys no longer in `readKeys`.
 
 Gotcha: `refreshCount()` → `resetListPaging()` clears `listSelection` (and the CFM equivalent) without unticking the boxes, so any action that calls `onNeedRefreshCount` leaves ticked boxes with an empty selection. The bulk Mark Read handlers call the bar's own clear function afterwards for that reason.
+
+## Devotional sources (idea 93)
+
+- Data: `docs/data.json` has `devotionals` (`[title, speaker, year, month, key, sourceId, sitePath]`) and `devotionalSources`. Regenerate with `node scripts/gather-devotionals.js <cache-dir> docs/data.json` (it hits the Church content API for titles/speakers only and stamps `generatedAt`). Keys are `year|month|<source>.<slug>`, which passes the server's `cleanTalkKey` regex.
+- Month `00` means "year only" (older Young Adult bundles). Christmas is stored as month 12 even though its URL path says 11 — always open `talk[6]`, never rebuild the URL.
+- Shared-list links: devotional positions start at `DEVO_LINK_OFFSET` (200000) so conference positions never shift. `devotionals` is append-only for that reason; never reorder or delete entries.
+- `cacheIsCurrent` requires `devotionals`, so a pre-1.8.5 IndexedDB cache is refetched. Older app builds ignore the new arrays and skip devotional entries in shared links.

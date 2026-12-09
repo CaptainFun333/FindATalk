@@ -1408,6 +1408,7 @@
     transition:border-color .15s;
   }
   .ms-trigger:hover{ border-color:var(--brass); }
+  .ms-trigger:disabled{ opacity:.5; cursor:default; border-color:var(--line); }
   .ms-trigger:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:2px; }
   .ms-trigger[aria-expanded="true"]{ border-color:var(--brass); }
   .ms-trigger-text{
@@ -3483,6 +3484,18 @@
     </div>
     <div class="narrow-box-body">
       <div class="filters">
+        <!-- Idea 93: Source — General Conference unless devotionals are ticked. -->
+        <div class="field" id="sourceField">
+          <label id="sourceLabel">Source</label>
+          <button type="button" class="ms-trigger" id="sourceTrigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="sourceLabel sourceTriggerText">
+            <span class="ms-trigger-text" id="sourceTriggerText">General Conference</span>
+            <svg class="ms-chevron" viewBox="0 0 14 9" fill="none"><path d="M1 1l6 6 6-6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </button>
+          <div class="ms-panel" id="sourcePanel" hidden>
+            <div class="ms-options" id="sourceOptions"></div>
+            <div class="ms-panel-footer"><button type="button" class="ms-clear" id="sourceClear">Clear</button></div>
+          </div>
+        </div>
         <div class="field">
           <label id="topicLabel">Topic</label>
           <button type="button" class="ms-trigger" id="topicTrigger" aria-haspopup="true" aria-expanded="false" aria-labelledby="topicLabel topicTriggerText">
@@ -5389,7 +5402,7 @@ function paintReadsCycle(){
 function renderTrophyPreview(){
   const streak = loadStreak();
   document.getElementById('trophyPreviewReads').textContent =
-    trophyShowRemaining ? Math.max(TALKS.length - readKeys.size, 0) : readKeys.size;
+    trophyShowRemaining ? Math.max(TALKS.length - [...readKeys].filter(k=> !DEVO_KEYS.has(k)).length, 0) : readKeys.size;
   document.getElementById('trophyPreviewReadsLabel').textContent =
     trophyShowRemaining ? 'Talks Remaining' : 'Unique Talks Read';
   document.getElementById('trophyPreviewStreak').textContent =
@@ -6568,6 +6581,18 @@ renderSecretIcon();
    talk.
 ------------------------------------------------------------------*/
 let TALKS;
+/* Idea 93 — devotional sources (Christmas, Relief Society, BYU Women's,
+   Young Adults). Kept apart from TALKS on purpose: TALKS is "General
+   Conference only" everywhere that assumes it (Talk of the Day, widgets,
+   shared-link positions, the Whole Library badge). A devotional is the same
+   tuple shape plus [5] source id and [6] its own site path, and its key is
+   `year|month|<source>.<slug>` so it never collides with a conference talk
+   and still passes the server's shared-list key check. */
+let DEVO_TALKS = [], DEVO_SOURCES = [], DEVO_KEYS = new Set();
+const DEVO_LINK_OFFSET = 200000; // list-link positions at/after this are DEVO_TALKS (data order, append-only)
+const MONTH_NAMES_FULL = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+function devoSource(id){ return DEVO_SOURCES.find(s=> s.id === id) || null; }
+function talkSource(talk){ return talk[5] || 'gc'; }
 // Published Talk of the Day schedule (data.json `totdSchedule`: "yyyy-mm-dd" ->
 // talkKey). The source of truth for the daily pick — see talkForDate().
 let TOTD_SCHEDULE = {};
@@ -6626,10 +6651,20 @@ let KICKER_LOOKUP;
 function talkKicker(talk){
   return KICKER_LOOKUP[`${talk[2]}|${talk[3]}|${talk[4]}`] || null;
 }
-function talkUrl([,,y,m,slug]){
+function talkUrl(talk){
+  const [,,y,m,slug] = talk;
+  if (talk[6]) return `https://www.churchofjesuschrist.org/study/${talk[6]}?lang=eng`; // devotional: its own path
   return `https://www.churchofjesuschrist.org/study/general-conference/${y}/${m}/${slug}?lang=eng`;
 }
 function monthName(m){ return m === "04" ? "April" : "October"; }
+// "April 1995 General Conference", "2025 Christmas Devotional", "November 2025 Young Adult Devotional"
+function talkEventLabel(talk){
+  const src = talk[5] ? devoSource(talk[5]) : null;
+  if (!src) return `${monthName(talk[3])} ${talk[2]} General Conference`;
+  const hasMonth = talk[3] !== '00';
+  const tpl = (!hasMonth && src.eventLabelNoMonth) ? src.eventLabelNoMonth : src.eventLabel;
+  return tpl.replace('{y}', talk[2]).replace('{m}', hasMonth ? MONTH_NAMES_FULL[+talk[3] - 1] : '').replace(/\s+/g, ' ').trim();
+}
 // Short form (idea 50), used by Home's and CFM's Conference filter labels
 // now that each shares a grid cell with Session and needs to fit at
 // half-width. Deliberately NOT used by monthName()'s other callers (the
@@ -6673,7 +6708,13 @@ const SESSION_LABELS = {
   "other": "Other"
 };
 let SESSION_LOOKUP;
-function talkSession(talk){ return SESSION_LOOKUP[talkKey(talk)] || 'other'; }
+function talkSession(talk){
+  if (talk[5]){ // a devotional: its "session" is the month, for sources that hold several a year
+    const src = devoSource(talk[5]);
+    return src && src.monthly && talk[3] !== '00' ? 'm:' + talk[3] : 'x';
+  }
+  return SESSION_LOOKUP[talkKey(talk)] || 'other';
+}
 
 /* ---------------------------------------------------------------
    Scripture citations, keyed "year|month|slug" like everything else
@@ -7485,6 +7526,13 @@ function verifiedReadCount(){
   const keys = new Set();
   for (const k in visitCounts) if (visitCounts[k] > 0) keys.add(k);
   readKeys.forEach(k=>{ if (!manualReads[k]) keys.add(k); });
+  return keys.size;
+}
+// The same, for General Conference talks only — "The Whole Library" is about those.
+function conferenceVerifiedReadCount(){
+  const keys = new Set();
+  for (const k in visitCounts) if (visitCounts[k] > 0 && !DEVO_KEYS.has(k)) keys.add(k);
+  readKeys.forEach(k=>{ if (!manualReads[k] && !DEVO_KEYS.has(k)) keys.add(k); });
   return keys.size;
 }
 // What a talk's badge says: 'read' (has the checkmark), 'opened' (tapped
@@ -8322,7 +8370,7 @@ function silentlyBackfillBadgesFromMerge(){
   BADGE_DEFS.forEach(def=>{
     if (earnedBadges[def.id]) return;
     const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
-    const progress = def.kind === 'streak' ? streak.longest : readingCount;
+    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
     if (progress >= threshold){
       earnedBadges[def.id] = Date.now();
       changed = true;
@@ -8336,7 +8384,7 @@ function checkForNewBadges(){
   let earnedSomething = false; // also true on a silent un-earn, so it still gets saved
   BADGE_DEFS.forEach(def=>{
     const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
-    const progress = def.kind === 'streak' ? streak.longest : readingCount;
+    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
     if (earnedBadges[def.id]){
       // Every badge except "The Whole Library" stops here — never
       // re-checked or un-earned once earned, same as always. Only a
@@ -8657,7 +8705,7 @@ function renderBadgesList(){
   listEl.innerHTML = supporterRowHtml + celestialRowHtml + BADGE_DEFS.map(def=>{
     const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
     const earnedAt = earnedBadges[def.id];
-    const progress = def.kind === 'streak' ? streak.longest : readingCount;
+    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
     if (earnedAt){
       const dateStr = new Date(earnedAt).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
       // Phase 3 (idea 45) — share button only on earned rows (nothing to
@@ -9714,7 +9762,8 @@ const resetBtn = document.getElementById('resetBtn');
 // Year/conference options, newest first
 const confKey = t => `${t[2]}-${t[3]}`;
 const allConfs = [...new Set(TALKS.map(confKey))].sort().reverse();
-const allSpeakers = [...new Set(TALKS.map(t=>t[1]))]
+const ALL_TALKS = [...TALKS, ...DEVO_TALKS]; // idea 93
+const allSpeakers = [...new Set(ALL_TALKS.map(t=>t[1]))]
   .sort((a,b)=>speakerDisplayName(a).localeCompare(speakerDisplayName(b)));
 const allTopics = Object.keys(TOPIC_LABELS);
 
@@ -10363,7 +10412,7 @@ document.getElementById('confCount').textContent = allConfs.length;
 // Looks a talk back up by its talkKey() — used to render the Recently
 // Viewed / Favorites pages from the key lists in localStorage.
 const TALKS_BY_KEY = {};
-TALKS.forEach(t=>{ TALKS_BY_KEY[talkKey(t)] = t; });
+ALL_TALKS.forEach(t=>{ TALKS_BY_KEY[talkKey(t)] = t; });
 
 // Position of each talk within TALKS — NOT globally newest-first (later
 // conferences were appended to the dataset in whatever order they were
@@ -10371,7 +10420,7 @@ TALKS.forEach(t=>{ TALKS_BY_KEY[talkKey(t)] = t; });
 // conference do stay in their original program order. Used only as a
 // same-conference tiebreak below, never as the primary sort key.
 const TALK_INDEX = {};
-TALKS.forEach((t,i)=>{ TALK_INDEX[talkKey(t)] = i; });
+ALL_TALKS.forEach((t,i)=>{ TALK_INDEX[talkKey(t)] = i; });
 // Sorts by actual conference date, newest first — "10" > "04" so a plain
 // string compare of year+month already puts October ahead of April within
 // the same year. Falls back to TALK_INDEX (that conference's program
@@ -10410,7 +10459,7 @@ function sortByConferenceDate(picks, dir){
    membership test against recentKeys/favoriteKeys, not a talk property,
    so it needed its own special-cased branch in matchesDim()/valuesForDim()
    rather than fitting the generic pattern the other dims use. */
-const filterState = { year: [], speaker: [], topic: [], role: [], session: [], query: '', citeQuery: '', readStatus: [] };
+const filterState = { source: [], year: [], speaker: [], topic: [], role: [], session: [], query: '', citeQuery: '', readStatus: [] };
 
 // "Show a List" pagination state — declared up here (not down by the rest
 // of the list-pagination code) because refreshCount() resets it on every
@@ -10439,9 +10488,20 @@ function resetListPaging(){
   listSelection.clear();
 }
 
+/* Idea 93 — which sources the Source filter selects (nothing ticked =
+   General Conference, as before) and what that does to the menus beside it:
+   'conf' keeps today's Conference/Session menus; anything else switches
+   them to Year/Month. */
+function activeSources(){ return filterState.source.length ? filterState.source : ['gc']; }
+function sourceMode(){
+  const a = activeSources();
+  return a.length === 1 && a[0] === 'gc' ? 'conf' : 'other';
+}
+const filterYearValue = t=> sourceMode() === 'conf' ? confKey(t) : String(t[2]);
 function matchesDim(t, dim, values){
+  if (dim==='source') return activeSources().includes(talkSource(t));
   if (!values.length) return true;
-  if (dim==='year') return values.includes(confKey(t));
+  if (dim==='year') return values.includes(filterYearValue(t));
   if (dim==='speaker') return values.includes(t[1]);
   if (dim==='topic') return talkTopics(t).some(tp=>values.includes(tp));
   if (dim==='role') return values.includes(talkRole(t));
@@ -10678,7 +10738,7 @@ function matchesReadStatus(t, readStatus){
   return want === 'read' ? isRead(t) : !isRead(t);
 }
 function poolExcept(excludeDim){
-  return TALKS.filter(t=>{
+  return ALL_TALKS.filter(t=>{
     for (const dim of Object.keys(DIM_CONFIG)){
       if (dim===excludeDim) continue;
       if (!matchesDim(t, dim, filterState[dim])) return false;
@@ -10687,11 +10747,12 @@ function poolExcept(excludeDim){
   });
 }
 function currentPool(){
-  return TALKS.filter(t=> Object.keys(DIM_CONFIG).every(dim=>matchesDim(t, dim, filterState[dim])) && matchesSearch(t) && matchesCiteSearch(t) && matchesReadStatus(t, filterState.readStatus));
+  return ALL_TALKS.filter(t=> Object.keys(DIM_CONFIG).every(dim=>matchesDim(t, dim, filterState[dim])) && matchesSearch(t) && matchesCiteSearch(t) && matchesReadStatus(t, filterState.readStatus));
 }
 function valuesForDim(pool, dim){
   const set = new Set();
-  if (dim==='year') pool.forEach(t=>set.add(confKey(t)));
+  if (dim==='source') pool.forEach(t=>set.add(talkSource(t)));
+  if (dim==='year') pool.forEach(t=>set.add(filterYearValue(t)));
   if (dim==='speaker') pool.forEach(t=>set.add(t[1]));
   if (dim==='topic') pool.forEach(t=>talkTopics(t).forEach(tp=>set.add(tp)));
   if (dim==='role') pool.forEach(t=>{ const r=talkRole(t); if(r) set.add(r); });
@@ -10772,8 +10833,17 @@ const homeConfRange = makeConfRangePicker({
 });
 
 const DIM_CONFIG = {
+  source: {
+    get allValues(){ return ['gc', ...DEVO_SOURCES.map(s=>s.id)]; },
+    anyLabel:'General Conference', noun:'sources', searchable:false,
+    labelFor: v=> v === 'gc' ? 'General Conference' : (devoSource(v) || {name:v}).name,
+    trigger: document.getElementById('sourceTrigger'), triggerText: document.getElementById('sourceTriggerText'),
+    panel: document.getElementById('sourcePanel'), options: document.getElementById('sourceOptions'),
+    search: null, clearBtn: document.getElementById('sourceClear')
+  },
   topic: {
     allValues: allTopics, anyLabel:'Any topic', noun:'topics', searchable:true,
+    get conferenceOnly(){ return !activeSources().includes('gc'); }, // devotionals carry no topics
     labelFor: v=>TOPIC_LABELS[v],
     trigger: document.getElementById('topicTrigger'), triggerText: document.getElementById('topicTriggerText'),
     panel: document.getElementById('topicPanel'), options: document.getElementById('topicOptions'),
@@ -10781,6 +10851,7 @@ const DIM_CONFIG = {
   },
   role: {
     allValues: allRoles, anyLabel:'Any Calling', noun:'callings', searchable:false,
+    get conferenceOnly(){ return !activeSources().includes('gc'); }, // devotionals carry no callings
     labelFor: v=>ROLE_LABELS[v],
     trigger: document.getElementById('roleTrigger'), triggerText: document.getElementById('roleTriggerText'),
     panel: document.getElementById('rolePanel'), options: document.getElementById('roleOptions'),
@@ -10794,15 +10865,34 @@ const DIM_CONFIG = {
     search: document.getElementById('speakerSearch'), clearBtn: document.getElementById('speakerClear')
   },
   year: {
-    allValues: allConfs, anyLabel:'Any Conference', noun:'conferences', searchable:false,
-    labelFor: v=>{ const [y,m]=v.split('-'); return `${monthAbbrev(m)} ${y}`; },
+    get allValues(){
+      return sourceMode() === 'conf' ? allConfs : [...new Set(ALL_TALKS.filter(t=> activeSources().includes(talkSource(t))).map(t=> String(t[2])))].sort().reverse();
+    },
+    get anyLabel(){ return sourceMode() === 'conf' ? 'Any Conference' : 'Any year'; },
+    get noun(){ return sourceMode() === 'conf' ? 'conferences' : 'years'; },
+    searchable:false,
+    labelFor: v=>{ if (!v.includes('-')) return v; const [y,m]=v.split('-'); return `${monthAbbrev(m)} ${y}`; },
     trigger: document.getElementById('yearTrigger'), triggerText: document.getElementById('yearTriggerText'),
     panel: document.getElementById('yearPanel'), options: document.getElementById('yearOptions'),
     search: null, clearBtn: document.getElementById('yearClear')
   },
   session: {
-    allValues: allSessions, anyLabel:'Any Session', noun:'sessions', searchable:false,
-    labelFor: v=>SESSION_LABELS[v],
+    get allValues(){
+      const act = activeSources(), out = [];
+      if (act.includes('gc')) out.push(...allSessions);
+      const monthly = DEVO_SOURCES.filter(s=> s.monthly && act.includes(s.id)).map(s=> s.id);
+      if (monthly.length){
+        const months = new Set(DEVO_TALKS.filter(t=> monthly.includes(t[5]) && t[3] !== '00').map(t=> t[3]));
+        out.push(...[...months].sort().map(m=> 'm:' + m));
+      }
+      return out;
+    },
+    get anyLabel(){ return sessionDimMode() === 'conf' ? 'Any Session' : sessionDimMode() === 'month' ? 'Any month' : 'Any session or month'; },
+    get noun(){ return sessionDimMode() === 'conf' ? 'sessions' : sessionDimMode() === 'month' ? 'months' : 'sessions or months'; },
+    searchable:false,
+    labelFor: v=> v.startsWith('m:') ? MONTH_NAMES_FULL[+v.slice(2) - 1] : SESSION_LABELS[v],
+    // Off when nothing ticked has sessions or months (Christmas, Relief Society, BYU Women's).
+    get conferenceOnly(){ return !activeSources().includes('gc') && !DEVO_SOURCES.some(s=> s.monthly && activeSources().includes(s.id)); },
     trigger: document.getElementById('sessionTrigger'), triggerText: document.getElementById('sessionTriggerText'),
     panel: document.getElementById('sessionPanel'), options: document.getElementById('sessionOptions'),
     search: null, clearBtn: document.getElementById('sessionClear')
@@ -10811,7 +10901,7 @@ const DIM_CONFIG = {
 // The set of values still reachable for each dim given the OTHER active
 // filters — recomputed on every filter change, same "reachable" concept
 // the old single-select cascading used, just feeding checkboxes now.
-const availableSets = { year:new Set(), speaker:new Set(), topic:new Set(), role:new Set(), session:new Set() };
+const availableSets = { source:new Set(), year:new Set(), speaker:new Set(), topic:new Set(), role:new Set(), session:new Set() };
 
 /* Renders one dim's checkbox list from its current available set, current
    selections (never hidden even if no longer "available" — a choice
@@ -10890,9 +10980,47 @@ function renderOptions(dim){
     cfg.options.appendChild(empty);
   }
 }
+// Which kind of second menu: Session (conference), Month (devotionals), or both.
+function sessionDimMode(){
+  const act = activeSources(), gc = act.includes('gc');
+  const monthly = DEVO_SOURCES.some(s=> s.monthly && act.includes(s.id));
+  return gc ? (monthly ? 'both' : 'conf') : 'month'; // devotionals alone: a Month menu (greyed unless a source has several a year)
+}
+/* Idea 93 — keeps the menus beside Source honest: renames Conference/Year
+   and Session/Month, drops stale picks when the sources change, and greys
+   out the menus a chosen source has nothing for (Topic and Calling are
+   conference-only; Session only exists for conferences and Young Adults). */
+let lastSourceKey = '';
+function syncSourceUI(){
+  const key = activeSources().slice().sort().join(',');
+  if (key !== lastSourceKey){
+    if (lastSourceKey !== ''){
+      filterState.year = []; filterState.session = [];
+      if (!activeSources().includes('gc')){ filterState.topic = []; filterState.role = []; }
+    }
+    lastSourceKey = key;
+  }
+  const sourceField = document.getElementById('sourceField');
+  if (sourceField) sourceField.style.display = DEVO_SOURCES.length ? '' : 'none';
+  document.getElementById('yearLabel').textContent = sourceMode() === 'conf' ? 'Conference' : 'Year';
+  document.getElementById('sessionLabel').textContent = sessionDimMode() === 'conf' ? 'Session' : sessionDimMode() === 'month' ? 'Month' : 'Session or month';
+  const rangeBar = document.querySelector('#yearPanel .ms-range-bar');
+  if (rangeBar) rangeBar.style.display = sourceMode() === 'conf' ? '' : 'none';
+  Object.keys(DIM_CONFIG).forEach(dim=>{
+    const cfg = DIM_CONFIG[dim];
+    const off = !!cfg.conferenceOnly;
+    cfg.trigger.disabled = off;
+    if (off && !cfg.panel.hidden) closePanel(dim);
+  });
+}
 function updateTrigger(dim){
   const cfg = DIM_CONFIG[dim];
   const n = filterState[dim].length;
+  if (cfg.conferenceOnly){
+    cfg.triggerText.textContent = dim === 'session' ? 'One per year' : 'Conference only';
+    cfg.clearBtn.disabled = true;
+    return;
+  }
   const text =
     n === 0 ? cfg.anyLabel :
     n === 1 ? cfg.labelFor(filterState[dim][0]) :
@@ -10914,6 +11042,7 @@ function rebuildFilterOptions(){
 // count itself untouched) and never on the very first render at page load.
 let lastPoolCount = null;
 function refreshCount(){
+  syncSourceUI();
   rebuildFilterOptions();
   // Filters changing invalidates any in-progress "Show a List" paging —
   // the pool itself is different now, so start back at page 0 with a
@@ -11314,7 +11443,7 @@ function showTicket(pick){
   summaryEl.textContent = kicker || '';
   summaryEl.style.display = kicker ? 'block' : 'none';
 
-  document.getElementById('ticketMeta').textContent = `${monthName(month)} ${year} General Conference`;
+  document.getElementById('ticketMeta').textContent = talkEventLabel(pick);
 
   const topicsWrap = document.getElementById('ticketTopics');
   topicsWrap.innerHTML = '';
@@ -11612,7 +11741,7 @@ function buildListItemRow(pick, {selectable=false, selectionMap=listSelection, o
 
   const metaEl = document.createElement('div');
   metaEl.className = 'list-item-meta';
-  metaEl.textContent = `${monthName(month)} ${year} General Conference`;
+  metaEl.textContent = talkEventLabel(pick);
   item.appendChild(metaEl);
 
   if (kicker){
@@ -13730,7 +13859,7 @@ async function buildTalkShareCardBlob(pick, opts){
   const role = talkRole(pick);
   const roleLabel = role ? ROLE_LABELS[role] : '';
   const year = pick[2], month = pick[3];
-  const confLabel = `${monthName(month)} ${year} General Conference`;
+  const confLabel = talkEventLabel(pick);
   const quoteText = `“${talkKicker(pick) || title}”`;
 
   // Fixed heights reserved up front for the title box, the meta block,
@@ -15570,6 +15699,10 @@ function buildListShareUrl(col){
   const keys = (collectionMembers[col.id] || []).slice(0, LIST_SHARE_MAX);
   const sorted = sortedTalks();
   const indexByKey = new Map(sorted.map((t, i)=> [talkKey(t), i]));
+  // Idea 93: devotionals take their own number range, so conference
+  // positions never move when devotionals are added (builds that don't know
+  // them skip those entries).
+  DEVO_TALKS.forEach((t, i)=> indexByKey.set(talkKey(t), DEVO_LINK_OFFSET + i));
   const indices = keys.map(k=> indexByKey.get(k)).filter(i=> i !== undefined);
   const params = new URLSearchParams();
   params.set('l', packListIndices(indices));
@@ -15690,7 +15823,7 @@ function parseSharedListFromUrl(urlString){
   const sorted = sortedTalks();
   const indices = packed ? unpackListIndices(packed) : rawList.split(',').map(s=> parseInt(s, 10));
   const talks = indices
-    .map(i=> sorted[i])
+    .map(i=> i >= DEVO_LINK_OFFSET ? DEVO_TALKS[i - DEVO_LINK_OFFSET] : sorted[i])
     .filter(Boolean);
   if (!talks.length) return null;
   return { name: params.get('name') || 'Shared List', talks, plan: parsePlanShareCode(params.get('p')) };
@@ -19722,6 +19855,9 @@ async function getCachedData(){
 function applyData(data){
   TALKS = data.talks;
   TOTD_SCHEDULE = data.totdSchedule || {};
+  DEVO_TALKS = data.devotionals || [];
+  DEVO_SOURCES = data.devotionalSources || [];
+  DEVO_KEYS = new Set(DEVO_TALKS.map(t=> `${t[2]}|${t[3]}|${t[4]}`));
   ROLE_LOOKUP = data.roleLookup;
   ROLE_LABELS = data.roleLabels;
   TOPIC_LOOKUP = data.topicLookup;
@@ -19820,7 +19956,7 @@ async function loadData(){
   // treat a schema-incomplete cache the same as no cache at all, below,
   // rather than waiting on a background fetch that may not even be
   // reachable yet (no network) to fill the gap on a later launch.
-  const cacheIsCurrent = cached && Array.isArray(cached.comeFollowMeSchedule) && cached.totdSchedule && typeof cached.totdSchedule === 'object';
+  const cacheIsCurrent = cached && Array.isArray(cached.comeFollowMeSchedule) && cached.totdSchedule && typeof cached.totdSchedule === 'object' && Array.isArray(cached.devotionals);
 
   let appliedData = null; // what this session actually runs on — see mirrorTalksToNative()
   if (cacheIsCurrent){
