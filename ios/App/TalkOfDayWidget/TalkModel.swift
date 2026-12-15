@@ -116,6 +116,24 @@ enum TalkStore {
         return root["totdSchedule"] as? [String: String] ?? [:]
     }
 
+    /// A talk the schedule names that isn't in the talk list — from 2027,
+    /// December 1-25 can name Christmas devotional talks (christmasSeasonPick
+    /// in docs/index.html). The app mirrors just their title and speaker as
+    /// `scheduleTalks` ("year|month|slug" -> [title, speaker]); the widget
+    /// and Siri shortcut only show those two and open the app on tap.
+    static func mirroredScheduleTalk(_ key: String) -> Talk? {
+        guard let dir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.com.captainfun333.findatalk"),
+              let data = try? Data(contentsOf: dir.appendingPathComponent("talks.json")),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let extras = root["scheduleTalks"] as? [String: [String]],
+              let row = extras[key], row.count >= 2 else {
+            return nil
+        }
+        let parts = key.split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, let year = Int(parts[0]) else { return nil }
+        return Talk(title: row[0], speaker: row[1], year: year, month: parts[1], urlSlug: parts[2], topics: [])
+    }
+
     static func parseTalks(_ root: [String: Any]) -> [Talk] {
         guard let talksRaw = root["talks"] as? [[Any]] else { return [] }
 
@@ -187,9 +205,15 @@ enum TalkStore {
         // The published schedule wins over the algorithm (see
         // mirroredSchedule above).
         let dateKey = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
-        if let scheduledKey = mirroredSchedule()[dateKey],
-           let scheduled = talks.first(where: { $0.key == scheduledKey }) {
-            return scheduled
+        if let scheduledKey = mirroredSchedule()[dateKey] {
+            if let scheduled = talks.first(where: { $0.key == scheduledKey }) {
+                return scheduled
+            }
+            // Christmas season: the schedule can name a Christmas devotional
+            // talk, which isn't in the talk list (see scheduleTalks above).
+            if let extra = mirroredScheduleTalk(scheduledKey) {
+                return extra
+            }
         }
 
         let held = (c.year ?? 0, c.month ?? 0, c.day ?? 0) < (2027, 1, 8)

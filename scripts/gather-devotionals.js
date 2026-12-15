@@ -3,13 +3,16 @@
    public content service, writing docs-ready entries to stdout as JSON.
    Only titles, speakers and links are read — never talk text. Responses are
    cached in the scratch folder given as argv[2] so reruns are polite.
-   Usage: node scripts/gather-devotionals.js <cache-dir> [docs/data.json] */
+   Usage: node scripts/gather-devotionals.js <cache-dir> [docs/data.json]
+   The data.json (merge) form rewrites `devotionals` in sorted order — only
+   for a first import. Live data is append-only (shared-list links number
+   devotionals by position): add new ones with scripts/watch-new-talks.js. */
 const fs = require('fs');
 const path = require('path');
 const CACHE = process.argv[2] || '.cache';
 fs.mkdirSync(CACHE, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const clean = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+const clean = (s) => s.replace(/<[^>]+>/g, ' ').replace(/&#x27;|&#39;/g, "'").replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
 
 async function cached(key, url, headers) {
   const f = path.join(CACHE, key.replace(/[^A-Za-z0-9._-]/g, '_'));
@@ -21,9 +24,15 @@ async function cached(key, url, headers) {
   return text;
 }
 const betaPage = (p) => cached('beta' + p, `https://beta.churchofjesuschrist.org/study${p}?lang=eng`);
+// The Church's study content API (/study/api/v3/language-pages) was retired
+// in Dec 2026, so read the same fields from the public page itself: its
+// title, its talk tiles, and its JSON-LD (author). Same shape as before.
 async function manifest(uri) {
-  const t = await cached('api' + uri, `https://www.churchofjesuschrist.org/study/api/v3/language-pages/type/content?lang=eng&uri=${uri}`);
-  try { return JSON.parse(t); } catch (e) { return null; }
+  const html = await cached('page' + uri, `https://www.churchofjesuschrist.org/study${uri}?lang=eng`);
+  if (!html) return null;
+  const title = /<meta property="og:title" content="([^"]*)"/.exec(html) || /<title>([^<]*)/.exec(html);
+  const ld = /<script type="application\/ld\+json">([\s\S]*?)<\/script>/.exec(html);
+  return { meta: { title: title ? clean(title[1]) : '', structuredData: ld ? ld[1] : '{}' }, content: { body: html } };
 }
 const hrefs = (html, re) => [...new Set([...html.matchAll(/href="(\/study\/[^"?]+)/g)].map((m) => m[1].replace(/^\/study/, '')).filter((h) => re.test(h)))];
 
@@ -44,8 +53,18 @@ async function events() {
 }
 
 function items(html) {
-  // Each tile: <a href=...><p class="primaryMeta">Speaker</p><p class="title">Title</p>
   const list = [];
+  // Current markup: <li data-content-type="..."> ... href ... __meta--primary (speaker) ... body__title (title)
+  for (const chunk of html.split('<li data-content-type="').slice(1)) {
+    const body = chunk.slice(0, chunk.indexOf('</li>') > -1 ? chunk.indexOf('</li>') : undefined);
+    const href = /href="(\/study\/[^"?#]+)/.exec(body);
+    const title = /body__title">([\s\S]*?)<\/div>/.exec(body);
+    if (!href || !title) continue;
+    const meta = /__meta--primary">([\s\S]*?)<\/span>/.exec(body);
+    list.push({ path: href[1].replace(/^\/study/, ''), speaker: meta ? clean(meta[1]) : '', title: clean(title[1]) });
+  }
+  if (list.length) return list;
+  // Older markup: <a href=... class="list-tile"><p class="primaryMeta">Speaker</p><p class="title">Title</p>
   for (const m of html.matchAll(/<a href="(\/study\/[^"?]+)[^"]*" class="list-tile">(.*?)<\/a>/gs)) {
     const meta = /<p class="primaryMeta">(.*?)<\/p>/s.exec(m[2]);
     const title = /<p class="title">(.*?)<\/p>/s.exec(m[2]);

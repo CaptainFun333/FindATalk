@@ -10,7 +10,11 @@ this updated.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- New General Conference and devotional talks now get added to FindATalk shortly after the Church publishes them, with no app update needed.
+
+### Changed
+- Starting in December 2027, Talk of the Day from December 1 to 25 features Christmas Devotional talks along with conference talks about Christmas. The rest of the year it stays General Conference only. (Website live immediately; the app and widgets need a new build, and older versions keep showing conference talks on those days.)
 
 ## [1.8.5] — 2026-12-08
 

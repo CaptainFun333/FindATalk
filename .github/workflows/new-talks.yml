@@ -1,0 +1,91 @@
+name: New talks check
+
+# Once a week (Monday morning, after conference and devotional weekends),
+# looks on churchofjesuschrist.org for General Conference and devotional
+# talks that docs/data.json doesn't have yet (scripts/watch-new-talks.js). If it finds any, it commits them, with the
+# regenerated Talk of the Day schedule and a CHANGELOG line, to the
+# `auto/new-talks` branch and opens (or refreshes) one pull request.
+# Merging that PR publishes the talks: the website and both apps fetch
+# data.json live, so no store build is needed.
+#
+# Opening the PR needs the repo setting "Allow GitHub Actions to create and
+# approve pull requests" (Settings → Actions → General). Without it, the
+# branch is still pushed and an issue labeled "new-talks" links to it.
+#
+# Nothing found → nothing happens. A check that breaks (for example the
+# Church site changes its page layout or blocks the request) makes the run
+# fail, which GitHub emails about.
+
+on:
+  schedule:
+    - cron: "15 14 * * 1" # Mondays, ~7-8am Mountain
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+
+concurrency:
+  group: new-talks
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Look for new talks
+        id: watch
+        run: node scripts/watch-new-talks.js --cache "$RUNNER_TEMP/cache" --summary "$RUNNER_TEMP/summary.md"
+
+      - name: Commit to auto/new-talks and open a pull request
+        if: steps.watch.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: auto/new-talks
+        run: |
+          bot="41898282+github-actions[bot]@users.noreply.github.com"
+          git config user.name "github-actions[bot]"
+          git config user.email "$bot"
+          # Someone already edited the open PR by hand (e.g. fixed a
+          # calling): don't overwrite that. Merge it, and next week's run
+          # picks up anything still missing.
+          if git fetch -q origin "$BRANCH" 2>/dev/null && [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')" ] \
+             && [ "$(git log -1 --format=%ae FETCH_HEAD)" != "$bot" ]; then
+            echo "The open PR has manual edits; leaving it alone."
+            exit 0
+          fi
+          git switch -c "$BRANCH"
+          git add docs/data.json CHANGELOG.md
+          git commit -q -m "Add new talks found on churchofjesuschrist.org" -m "Automatic: .github/workflows/new-talks.yml"
+          git push -f origin "$BRANCH"
+
+          title="New talks to publish"
+          existing=$(gh pr list --head "$BRANCH" --state open --json number --jq '.[0].number')
+          if [ -n "$existing" ]; then
+            gh pr edit "$existing" --body-file "$RUNNER_TEMP/summary.md"
+            echo "Updated PR #$existing"
+          elif gh pr create --base main --head "$BRANCH" --title "$title" --body-file "$RUNNER_TEMP/summary.md"; then
+            echo "Opened a PR"
+          else
+            # Actions can't open PRs in this repo (see the note at the top):
+            # leave one issue pointing at the branch instead.
+            compare="https://github.com/${{ github.repository }}/compare/main...$BRANCH?expand=1"
+            { echo "Open the pull request: $compare"; echo; cat "$RUNNER_TEMP/summary.md"; } > "$RUNNER_TEMP/issue.md"
+            gh label create new-talks --color 8B6F47 --description "New talks found by the weekly check" 2>/dev/null || true
+            issue=$(gh issue list --label new-talks --state open --json number --jq '.[0].number')
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file "$RUNNER_TEMP/issue.md"
+            else
+              gh issue create --title "$title" --label new-talks --body-file "$RUNNER_TEMP/issue.md"
+            fi
+          fi

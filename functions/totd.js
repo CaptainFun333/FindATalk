@@ -86,6 +86,25 @@ const HELD_BACK_UNTIL = '2027-01-08';
 
 const talkKey = (t) => `${t[2]}|${t[3]}|${t[4]}`;
 
+// Port of the Christmas season in docs/index.html (CHRISTMAS_SEASON,
+// christmasSeasonPick) — keep in sync. From 2027 on, December 1-25 picks
+// from the Christmas devotional talks (data.devotionals rows with source
+// 'xm') plus the conference talks tagged "christmas", a fresh no-repeat
+// order each year. Talk of the Day is General Conference-only otherwise.
+const CHRISTMAS_FROM_YEAR = 2027;
+const CHRISTMAS_LAST_DAY = 25;
+const byKeyOrder = (a, b) => { const ka = talkKey(a), kb = talkKey(b); return ka < kb ? -1 : ka > kb ? 1 : 0; };
+function christmasSeasonPool(data) {
+  const devos = (data.devotionals || []).filter((t) => t[5] === 'xm');
+  const gc = data.talks.filter((t) => (data.topicLookup[talkKey(t)] || []).includes('christmas'));
+  return [...devos, ...gc].sort(byKeyOrder);
+}
+function christmasSeasonPick(pool, y, m, d) {
+  if (y < CHRISTMAS_FROM_YEAR || m !== 12 || d > CHRISTMAS_LAST_DAY || !pool.length) return null;
+  const order = seededShuffledIndices(pool.length, splitmix32(y ^ 0x0c4715a5));
+  return pool[order[(d - 1) % pool.length]];
+}
+
 // data is the parsed data.json. Returns (year, month, day) => talk tuple, or
 // null on a General Conference day.
 function makeAlgorithmPicker(data) {
@@ -94,6 +113,7 @@ function makeAlgorithmPicker(data) {
     return ka < kb ? -1 : ka > kb ? 1 : 0;
   });
   const held = full.filter((t) => !talkKey(t).startsWith(HELD_BACK_PREFIX));
+  const christmas = christmasSeasonPool(data);
   const orders = {};
   return (y, m, d) => {
     if (!full.length) return null;
@@ -102,6 +122,8 @@ function makeAlgorithmPicker(data) {
     const sorted = dateStr < HELD_BACK_UNTIL ? held : full;
     const utc = Date.UTC(y, m - 1, d);
     const dow = new Date(utc).getUTCDay();
+    const season = christmasSeasonPick(christmas, y, m, d);
+    if (season) return season;
     for (const [topic, month, matches] of HOLIDAYS) {
       if ((month === null || month === m) && matches(y, m, d, dow)) {
         const eligible = sorted.filter((t) => (data.topicLookup[talkKey(t)] || []).includes(topic));
@@ -125,7 +147,8 @@ function makeAlgorithmPicker(data) {
 function makeTotdPicker(data) {
   const algorithm = makeAlgorithmPicker(data);
   const schedule = data.totdSchedule || {};
-  const byKey = new Map(data.talks.map((t) => [talkKey(t), t]));
+  // Devotional keys only ever appear here for the Christmas season.
+  const byKey = new Map([...data.talks, ...(data.devotionals || [])].map((t) => [talkKey(t), t]));
   return (y, m, d) => {
     if (isConferenceDay(y, m, d)) return null;
     const dateStr = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;

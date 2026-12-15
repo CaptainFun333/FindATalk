@@ -7964,7 +7964,16 @@ async function mirrorTalksToNative(data){
     const hit = (full[k] || []).filter(t => WIDGET_HOLIDAY_TOPICS.indexOf(t) !== -1);
     if (hit.length) lookup[k] = hit;
   }
-  const json = JSON.stringify({talks: data.talks.map(t => t.slice(0, 5)), topicLookup: lookup, totdSchedule: data.totdSchedule || {}});
+  // Christmas-season days name devotional talks the widgets' talk list
+  // doesn't hold: send just their title and speaker, keyed like the schedule.
+  const schedule = data.totdSchedule || {};
+  const devoByKey = new Map((data.devotionals || []).map(t => [`${t[2]}|${t[3]}|${t[4]}`, t]));
+  const scheduleTalks = {};
+  for (const k of Object.values(schedule)){
+    const t = devoByKey.get(k);
+    if (t) scheduleTalks[k] = [t[0], t[1]];
+  }
+  const json = JSON.stringify({talks: data.talks.map(t => t.slice(0, 5)), topicLookup: lookup, totdSchedule: schedule, scheduleTalks});
   try {
     if (platform === 'android' && cap.Plugins && cap.Plugins.Preferences){
       await cap.Plugins.Preferences.set({key: 'findATalkTalks', value: json});
@@ -12097,6 +12106,22 @@ function totdPool(d){
    (rather than always using "now") so the exact same real algorithm can
    also compute a PAST day's pick for the history backfill below —
    talkOfTheDay() itself is just this called with today's date. */
+/* Christmas season — Talk of the Day is General Conference-only, except
+   December 1-25 from 2027 on, which picks from the Christmas devotional
+   talks plus the conference talks tagged "christmas", in a fresh
+   no-repeat order each year (overrides the Christmas Day holiday pick
+   too). Mirrored in functions/totd.js; the published schedule carries the
+   result to the widgets (see mirrorTalksToNative()). See DECISIONS.md. */
+const CHRISTMAS_SEASON = { fromYear: 2027, lastDay: 25 };
+function christmasSeasonPick(d){
+  const y = d.getFullYear();
+  if (y < CHRISTMAS_SEASON.fromYear || d.getMonth() !== 11 || d.getDate() > CHRISTMAS_SEASON.lastDay) return null;
+  const pool = [...DEVO_TALKS.filter(t=> t[5] === 'xm'), ...TALKS.filter(t=> talkTopics(t).includes('christmas'))]
+    .sort((a, b)=> talkKey(a) < talkKey(b) ? -1 : talkKey(a) > talkKey(b) ? 1 : 0);
+  if (!pool.length) return null;
+  const order = seededShuffledIndices(pool.length, splitmix32(y ^ 0x0c4715a5));
+  return pool[order[(d.getDate() - 1) % pool.length]];
+}
 function talkForDate(d){
   if (!TALKS.length) return null;
   if (isConferenceDay(d)) return null; // idea 87 — no Talk of the Day is assigned on General Conference days
@@ -12105,9 +12130,12 @@ function talkForDate(d){
   // date the schedule doesn't cover falls through to the algorithm below.
   const scheduledKey = TOTD_SCHEDULE[localDateSeed(d)];
   if (scheduledKey){
-    const scheduled = TALKS.find(t=> talkKey(t) === scheduledKey);
+    // Devotional keys appear only in the Christmas season (see below).
+    const scheduled = TALKS.find(t=> talkKey(t) === scheduledKey) || DEVO_TALKS.find(t=> talkKey(t) === scheduledKey);
     if (scheduled) return scheduled;
   }
+  const season = christmasSeasonPick(d);
+  if (season) return season;
   const sorted = totdPool(d);
   for (const holiday of CURATED_HOLIDAYS){
     if (holiday.matches(d)){

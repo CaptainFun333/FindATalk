@@ -577,6 +577,28 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
         }
     }
 
+    /** A talk the schedule names that isn't in the talk list — from 2027,
+        December 1-25 can name Christmas devotional talks (christmasSeasonPick
+        in docs/index.html). The app mirrors just their title and speaker as
+        `scheduleTalks` ("year|month|slug" -> [title, speaker]); the widget
+        only shows those two and opens the app on tap. */
+    private Talk loadScheduleTalk(Context context, String key) {
+        try {
+            String raw = context.getSharedPreferences(STREAK_PREFS_NAME, Context.MODE_PRIVATE)
+                .getString(TALKS_KEY, null);
+            if (raw == null) return null;
+            JSONObject extras = new JSONObject(raw).optJSONObject("scheduleTalks");
+            JSONArray row = extras == null ? null : extras.optJSONArray(key);
+            String[] parts = key.split("\\|", 3);
+            if (row == null || row.length() < 2 || parts.length != 3) return null;
+            return new Talk(row.getString(0), row.getString(1), parts[0], parts[1], parts[2],
+                Collections.<String>emptySet());
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to read mirrored schedule talk", e);
+            return null;
+        }
+    }
+
     private String readBundledJson(Context context) throws Exception {
         try (InputStream is = context.getAssets().open("public/data.json");
              BufferedReader reader = new BufferedReader(new InputStreamReader(is, StandardCharsets.UTF_8))) {
@@ -652,6 +674,10 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
             for (Talk t : talks) {
                 if (t.key().equals(scheduledKey)) return t;
             }
+            // Christmas season: the schedule can name a Christmas devotional
+            // talk, which isn't in the talk list (see loadScheduleTalk()).
+            Talk extra = loadScheduleTalk(context, scheduledKey);
+            if (extra != null) return extra;
         }
 
         // TEMPORARY hold — mirror of TOTD_HELD_BACK in docs/index.html (see
