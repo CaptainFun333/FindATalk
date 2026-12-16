@@ -307,6 +307,13 @@ served live at findatalk.com; this one should never be public.
   large text. App Store Connect's IAP "Image (Optional)" field can only
   be replaced, not deleted (no remove control exists), so replacing is
   the only route.
+- **Never call `AppStore.sync()` outside a user-tapped "Restore" button.**
+  It forces Apple's "Sign in to Apple Account" password prompt whenever the
+  device's App Store login has lapsed. `restorePurchases` in the IAP bridge
+  ran it on every launch (via `retryUnfinishedTips()`), so affected users got
+  the prompt every time they opened the app — unrelated to how they sign in
+  to FindATalk. `Transaction.unfinished` is local and needs no sync. Removed
+  2026-12-16. (Similarly, `SKReceiptRefreshRequest` prompts.)
 
 ## Sharing a generated file (Capacitor Share vs. Web Share API)
 

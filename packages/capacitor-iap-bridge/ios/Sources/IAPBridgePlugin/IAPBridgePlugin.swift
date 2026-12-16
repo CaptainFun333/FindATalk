@@ -147,16 +147,13 @@ public class IAPBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     /// Re-surfaces any transaction StoreKit still considers unfinished on
     /// this device (see the class-level doc comment above) so JS can run
-    /// them back through verify-then-finish. Also nudges StoreKit to sync
-    /// with the App Store first.
+    /// them back through verify-then-finish. JS calls this on every launch,
+    /// so it must never call AppStore.sync(): that shows Apple's "Sign in
+    /// to Apple Account" password prompt whenever the device's App Store
+    /// login has lapsed — on every launch. Transaction.unfinished is local
+    /// and needs no sync; Transaction.updates catches anything new.
     @objc func restorePurchases(_ call: CAPPluginCall) {
         Task {
-            do {
-                try await AppStore.sync()
-            } catch {
-                // Non-fatal — still report whatever unfinished transactions
-                // are already known locally.
-            }
             var restored: [[String: Any]] = []
             for await result in Transaction.unfinished {
                 guard case .verified(let transaction) = result else { continue }

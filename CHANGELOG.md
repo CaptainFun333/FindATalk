@@ -17,6 +17,9 @@ this updated.
 ### Changed
 - Starting in December 2027, Talk of the Day from December 1 to 25 features Christmas Devotional talks along with conference talks about Christmas. The rest of the year it stays General Conference only. (Website live immediately; the app and widgets need a new build, and older versions keep showing conference talks on those days.)
 
+### Fixed
+- On iPhone and iPad, some people were asked for their Apple Account password every time they opened FindATalk. The app no longer triggers that prompt. (Needs the new app build.)
+
 ## [1.8.5] — 2026-12-08
 
 ### Added
