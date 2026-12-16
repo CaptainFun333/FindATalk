@@ -4612,3 +4612,31 @@ The Home box formerly "Search Scriptures & Hymns" is now **Search Citations**
   first 8 chips then a "+N more" button. Cited-talk chips come from
   `talkOtherTalkCitationAt()` so `resolvedTalk` read credit is unchanged.
 No data.json change. Website live on merge; apps need a new build.
+
+## Idea 84 — Anonymous daily read counter (2026-12-16)
+Lets the ledger's daily-readers calendar count everyone, not only signed-in
+accounts.
+- **App** (`docs/index.html`): `reportDailyRead(talk, creditDate)` is called
+  from `checkPendingRead()` on every credited read. It POSTs
+  `{d, first, k?}` as `text/plain` (no CORS preflight) to
+  `https://findatalk-28e26.web.app/countDailyRead`. `first` is true until a
+  report for that device-local date succeeds; `k` (the talk key) is sent once
+  a day, when the credited talk is that date's Talk of the Day (through the
+  `onTalkForDate` slot, since `talkForDate()` is inside `initApp()`). State
+  lives in localStorage `findATalkDailyReadReported`. Only the apps and
+  `*.findatalk.com` report (`dailyReadReportingEnabled()`), so localhost
+  testing sends nothing.
+- **Function** `countDailyRead` (`functions/index.js`, Hosting rewrite in
+  `firebase.json`): rejects dates more than 38h from now, increments
+  `dailyReads/{d}` `reads` / `devices` / `totdDevices`; `k` only counts if it
+  matches `makeTotdPicker(data.json)` for that date (data.json cached 1h).
+  `dailyReads` is closed to clients in `firestore.rules`.
+- **Ledger**: `computeLedgerStats()` adds `everyone: {reads, devices, totd}`
+  to each calendar day; `docs/ledger.html` shows TOTD from `everyone.totd`
+  when present and an "Everyone, signed in or not" line in the day detail.
+  The old day-over-day `reads` (from `stats/global`) is relabelled "reads by
+  accounts" — it never counted signed-out readers.
+- Needs `firebase deploy --only functions:countDailyRead,functions:ledgerStatsDaily,functions:ledgerStatsRefresh,firestore:rules,hosting`
+  before the website or app starts reporting, or the calls just 404 and log.
+  Privacy page updated; App Store / Play privacy answers may need a line for
+  anonymous usage counts.

@@ -20,6 +20,10 @@
       {
         "source": "/ledgerStatsRefresh",
         "function": "ledgerStatsRefresh"
+      },
+      {
+        "source": "/countDailyRead",
+        "function": "countDailyRead"
       }
     ]
   },

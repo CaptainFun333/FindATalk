@@ -11,6 +11,7 @@ this updated.
 ## [Unreleased]
 
 ### Added
+- FindATalk now counts, anonymously, how many people read a talk each day and how many read the Talk of the Day, whether they're signed in or not. Only daily totals are kept, with nothing about who read what. The privacy policy explains it. (The website counts as soon as this is published; the app needs a new build.)
 - New General Conference and devotional talks now get added to FindATalk shortly after the Church publishes them, with no app update needed.
 - Church magazines are now in the **Source** filter: Ensign (1971–2020), Liahona (2021–today), New Era (1971–2020), For the Strength of Youth (2021–today), and Friend. About 2,900 articles in all, only ones written by General Authorities, general officers of the Church, and BYU presidents. Articles that were adapted from a General Conference talk or a devotional already in FindATalk are left out, so nothing shows up twice. (Live on the website and in version 1.8.5 and later as soon as it's published; no app update needed.)
 

@@ -3,7 +3,7 @@ const { onSchedule } = require('firebase-functions/v2/scheduler');
 const { defineSecret } = require('firebase-functions/params');
 const logger = require('firebase-functions/logger');
 const { initializeApp } = require('firebase-admin/app');
-const { getFirestore } = require('firebase-admin/firestore');
+const { getFirestore, FieldPath } = require('firebase-admin/firestore');
 const { getAuth } = require('firebase-admin/auth');
 const Stripe = require('stripe');
 const crypto = require('crypto');
@@ -380,6 +380,15 @@ async function computeLedgerStats(previous, { scheduled } = {}) {
     }
   });
 
+  // Idea 84 — everyone's reads (signed in or not), keyed by the device's own date.
+  const everyoneByDay = {};
+  const dailyDocs = await firestore.collection('dailyReads')
+    .where(FieldPath.documentId(), '>=', calendarStart).get();
+  dailyDocs.forEach((doc) => {
+    const x = doc.data();
+    everyoneByDay[doc.id] = { reads: x.reads || 0, devices: x.devices || 0, totd: x.totdDevices || 0 };
+  });
+
   const globalDoc = await firestore.collection('stats').doc('global').get();
   const globalTalksRead = globalDoc.exists ? (globalDoc.data().totalTalksRead || 0) : 0;
 
@@ -528,9 +537,10 @@ async function computeLedgerStats(previous, { scheduled } = {}) {
       totdReaders: talk ? (talkReadersByDay[`${d}|${talk.k}`] || 0) : 0,
       ...(conference ? { conference: true, conferenceJoined: conferenceJoinedByDay[d] || 0 } : {}),
       reads: d in morning && end !== null ? Math.max(0, end - morning[d]) : null,
+      ...(everyoneByDay[d] ? { everyone: everyoneByDay[d] } : {}),
     });
   }
-  const firstActive = calendar.findIndex((c) => c.readers || c.reads);
+  const firstActive = calendar.findIndex((c) => c.readers || c.reads || c.everyone);
   calendar = firstActive < 0 ? [] : calendar.slice(firstActive);
 
   return {
@@ -576,6 +586,64 @@ exports.ledgerStatsRefresh = onRequest({ cors: true }, async (req, res) => {
   } catch (err) {
     logger.error('ledgerStatsRefresh failed', err);
     res.status(500).json({ error: 'refresh failed' });
+  }
+});
+
+/* ---------------- Anonymous daily read counter (idea 84) ----------------
+   Every install (signed in or not, app or website) reports its credited
+   reads here, so the ledger calendar can count everyone, not only accounts.
+   The request carries nothing about the person: the device's local date,
+   whether this is its first credited read that day, and, once a day, the
+   key of the Talk of the Day it read. dailyReads/{yyyy-mm-dd} keeps three
+   counts: reads, devices (first read of the day per install) and
+   totdDevices (installs that read that day's Talk of the Day). No client
+   can read or write it directly (firestore.rules); only this function and
+   computeLedgerStats() touch it. The app reports at most one totd and one
+   first per day, but nothing stops someone replaying the request — the
+   ledger is aggregate-only, so that was accepted (see DECISIONS.md). */
+const DAILY_READ_SKEW_MS = 38 * 60 * 60 * 1000; // UTC-12 to UTC+14 plus slack
+let totdPickerCache = null; // { pick, fetchedAt }
+async function totdPickFor(y, m, d) {
+  if (!totdPickerCache || Date.now() - totdPickerCache.fetchedAt > 60 * 60 * 1000) {
+    const data = await (await fetch('https://findatalk.com/data.json')).json();
+    totdPickerCache = { pick: makeTotdPicker(data), fetchedAt: Date.now() };
+  }
+  return totdPickerCache.pick(y, m, d);
+}
+
+exports.countDailyRead = onRequest({ cors: true }, async (req, res) => {
+  if (req.method !== 'POST') {
+    res.status(405).send('POST only');
+    return;
+  }
+  // text/plain keeps the browser from sending a CORS preflight; parse either.
+  let body = req.body;
+  if (typeof body === 'string' || Buffer.isBuffer(body)) {
+    try { body = JSON.parse(String(body)); } catch (err) { body = null; }
+  }
+  const d = body && body.d;
+  if (typeof d !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(d)
+      || Math.abs(Date.parse(`${d}T12:00:00Z`) - Date.now()) > DAILY_READ_SKEW_MS) {
+    res.status(400).send('bad date');
+    return;
+  }
+  const update = { reads: FieldValue.increment(1) };
+  if (body.first === true) update.devices = FieldValue.increment(1);
+  if (typeof body.k === 'string' && body.k.length < 200) {
+    try {
+      const [y, m, day] = d.split('-').map(Number);
+      const t = await totdPickFor(y, m, day);
+      if (t && talkKey(t) === body.k) update.totdDevices = FieldValue.increment(1);
+    } catch (err) {
+      logger.warn('countDailyRead: could not check Talk of the Day', err);
+    }
+  }
+  try {
+    await firestore.collection('dailyReads').doc(d).set(update, { merge: true });
+    res.status(204).send('');
+  } catch (err) {
+    logger.error('countDailyRead failed', err);
+    res.status(500).send('failed');
   }
 });
 

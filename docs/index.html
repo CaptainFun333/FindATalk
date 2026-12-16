@@ -7365,6 +7365,11 @@ let onOpenSupportModal = null;
 // testing idea 69, confirmed present here on main too, fixed the same
 // way.
 let onIncrementGlobalReadCounter = null;
+// Idea 84 — talkForDate() lives inside initApp()'s closure, so the
+// top-level reportDailyRead() reaches it through this slot (same pattern
+// as the ones above). Null until initApp() registers it, in which case
+// that read simply isn't reported as a Talk of the Day read.
+let onTalkForDate = null;
 /* Real-device testing found the read/streak credit still wasn't firing
    even after the App.resume fix (see onForeground()'s own comment) — kept
    as in-memory-only variables, `pendingReadTalk`/`pendingReadDepartedAt`
@@ -7694,6 +7699,45 @@ function incrementVisitCount(talk, creditDate){
   // comment, near onClearLocalData, for the real bug this was.
   if (onIncrementGlobalReadCounter) onIncrementGlobalReadCounter();
 }
+/* Idea 84 — anonymous daily read counter. Every install, signed in or not,
+   tells the countDailyRead Cloud Function about its credited reads so the
+   ledger calendar can count everyone, not only accounts. The request holds
+   only the device's local date, whether this is its first counted read of
+   that day, and (once a day) the Talk of the Day's key if that's the talk
+   it read; no id, account or talk history. Fire-and-forget like the idea 68
+   counter: a failure is logged and the next credited read tries again.
+   Only the real website and the apps report, so local testing doesn't
+   inflate the numbers. */
+const DAILY_READ_URL = 'https://findatalk-28e26.web.app/countDailyRead';
+const DAILY_READ_KEY = 'findATalkDailyReadReported';
+function dailyReadReportingEnabled(){
+  const cap = window.Capacitor;
+  if (cap && cap.isNativePlatform && cap.isNativePlatform()) return true;
+  return /(^|\.)findatalk\.com$/i.test(location.hostname);
+}
+function reportDailyRead(talk, creditDate){
+  if (!dailyReadReportingEnabled()) return;
+  const d = localDateSeed(creditDate);
+  let state = {};
+  try { state = JSON.parse(localStorage.getItem(DAILY_READ_KEY) || '{}') || {}; } catch(err){ state = {}; }
+  if (state.d !== d) state = { d, first: false, totd: false };
+  const body = { d, first: !state.first };
+  let totdTalk = null;
+  try { totdTalk = state.totd || !onTalkForDate ? null : onTalkForDate(creditDate); } catch(err){ totdTalk = null; }
+  if (totdTalk && talkKey(totdTalk) === talkKey(talk)) body.k = talkKey(talk);
+  // text/plain is a "simple" request: no CORS preflight round trip.
+  fetch(DAILY_READ_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: JSON.stringify(body), keepalive: true })
+    .then(res=>{
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      let latest = {};
+      try { latest = JSON.parse(localStorage.getItem(DAILY_READ_KEY) || '{}') || {}; } catch(err){ latest = {}; }
+      if (latest.d !== d) latest = { d, first: false, totd: false };
+      latest.first = true;
+      if (body.k) latest.totd = true;
+      try { localStorage.setItem(DAILY_READ_KEY, JSON.stringify(latest)); } catch(err){ /* ignore */ }
+    })
+    .catch(err=> console.error('[idea 84] daily read counter failed', err));
+}
 /* Idea 68 — a single shared "how many talks has our whole community read"
    counter, collected starting now even though no display for it exists
    yet (that's still an open design question — live counter vs. a manual/
@@ -7799,6 +7843,7 @@ function checkPendingRead(){
   markRead(talk);
   incrementVisitCount(talk, new Date(departedAt)); // idea 55 — keeps counting past the first credited read, unlike markRead() above. Idea 80: dated by the day the talk was opened, same rule as touchStreak() below
   creditPlansForRead(talk, new Date(departedAt)); // idea 88 — study plans: the separate "Plan" chip
+  reportDailyRead(talk, new Date(departedAt)); // idea 84 — anonymous count for the ledger calendar
   refreshReadBadgesFor(talk); // list-row "Read" badges (Show a List, Recently Viewed, Favorites, My Lists, TOTD, CFM) — the ticket's own badge is handled separately below via onTicketReadBadgeSync
   // Idea 49: Read/Unread filter — a talk just marked read needs to drop
   // out of an active "Unread" filter (or appear under "Read") without
@@ -12149,6 +12194,7 @@ function talkForDate(d){
 function talkOfTheDay(){
   return talkForDate(new Date());
 }
+onTalkForDate = talkForDate; // registers with reportDailyRead() — see that top-level slot's own comment
 /* Seeds Talk-of-the-Day HISTORY (see the long comment on TOTD_HISTORY_KEY,
    up near loadTotdHistory()) for any of the last TOTD_BACKFILL_DAYS days
    that don't already have a recorded entry, using the exact real

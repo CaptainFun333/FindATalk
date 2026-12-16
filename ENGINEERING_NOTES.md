@@ -454,6 +454,17 @@ served live at findatalk.com; this one should never be public.
   the panel. Close the panel first (idea 90's reminder row does), or
   place a new overlay's markup after anything it must open on top of.
 
+- **`talkForDate()` and `talkOfTheDay()` live inside `initApp()`'s closure,
+  even though `talkForDate` sits at column 0 in the file.** Top-level code
+  (`checkPendingRead()`, `reportDailyRead()`) can't call them directly; use
+  the `onTalkForDate` slot. A direct call throws ReferenceError, which a
+  try/catch would hide (idea 84 nearly shipped never counting Talk of the
+  Day reads because of this).
+- **`stats/global.totalTalksRead` only counts signed-in reads.** The rule
+  needs `request.auth` and the client returns early without `cloudSyncUid`,
+  so the ledger's day-over-day "reads" figure is accounts only. Everyone's
+  counts come from `dailyReads/{date}` (idea 84, `countDailyRead`).
+
 ## Talk of the Day
 
 - **The Talk of the Day is not the same worldwide: devices east of UTC
