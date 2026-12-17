@@ -10,6 +10,10 @@ this updated.
 
 ## [Unreleased]
 
+Nothing yet.
+
+## [1.8.6] — 2026-12-16
+
 ### Added
 - FindATalk now counts, anonymously, how many people read a talk each day and how many read the Talk of the Day, whether they're signed in or not. Only daily totals are kept, with nothing about who read what. The privacy policy explains it. (The website counts as soon as this is published; the app needs a new build.)
 - New General Conference and devotional talks now get added to FindATalk shortly after the Church publishes them, with no app update needed.

@@ -111,10 +111,9 @@ Secondary: Lifestyle (or Education)
 **Age rating questionnaire**: no objectionable content of any kind in the
 app — should land at 4+.
 
-**App Privacy (data collection) questionnaire**: answer "Data Not
-Collected" — the app has no accounts, analytics, or third-party SDKs;
-everything is local `localStorage` (see privacy.html for the full
-explanation you can lean on if a reviewer asks).
+**App Privacy (data collection) questionnaire**: out of date here (it
+predates accounts). See `branding/store-privacy-answers.md` for the current
+answers.
 
 ---
 
@@ -173,10 +172,8 @@ Website: https://findatalk.com
 https://findatalk.com/privacy.html
 ```
 
-**Data safety form**: same answer as Apple's — no data collected, no data
-shared. Walk through the form and select "No" / "Data isn't collected"
-for each category; it should be a short form given the app's actual
-behavior.
+**Data safety form**: see `branding/store-privacy-answers.md` for the
+current answers (this file predates accounts).
 
 **Content rating questionnaire**: no violence, no user-generated content,
 no location sharing, no in-app purchases — should land at "Everyone" /
