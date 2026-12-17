@@ -18,6 +18,12 @@
 					"@capacitor-firebase/app": {
 						"symlink": true
 					}
+				},
+				"swiftToolsVersion": "6.1",
+				"packageTraits": {
+					"@capacitor-firebase/authentication": [
+						"Google"
+					]
 				}
 			}
 		}

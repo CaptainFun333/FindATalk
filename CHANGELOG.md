@@ -20,6 +20,7 @@ Nothing yet.
 - Church magazines are now in the **Source** filter: Ensign (1971–2020), Liahona (2021–today), New Era (1971–2020), For the Strength of Youth (2021–today), and Friend. About 2,900 articles in all, only ones written by General Authorities, general officers of the Church, and BYU presidents. Articles that were adapted from a General Conference talk or a devotional already in FindATalk are left out, so nothing shows up twice. (Live on the website and in version 1.8.5 and later as soon as it's published; no app update needed.)
 
 ### Changed
+- The iPhone and iPad app no longer includes Facebook's sign-in code, which FindATalk never used. Nothing changes for you: signing in with Apple, Google or email works as before. (iPhone and iPad only; needs the new build.)
 - Starting in December 2027, Talk of the Day from December 1 to 25 features Christmas Devotional talks along with conference talks about Christmas. The rest of the year it stays General Conference only. (Website live immediately; the app and widgets need a new build, and older versions keep showing conference talks on those days.)
 
 ### Fixed

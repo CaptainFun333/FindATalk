@@ -13,7 +13,9 @@ history goes with it, and only daily totals are kept. On both forms that is
 predates 1.8.6. If a form already says it, leave it.
 
 Nothing in the app is used for tracking or advertising, and nothing is sold
-or shared with third parties. The data is stored with Google Firebase, which
+or shared with third parties. From 1.8.6 the iOS app no longer carries the Facebook SDK
+(it came bundled with the sign-in plugin and never ran), so the privacy report
+lists no tracking domains. There is no analytics SDK on either platform. The data is stored with Google Firebase, which
 counts as a service provider, not "sharing."
 
 ---

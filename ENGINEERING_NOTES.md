@@ -465,6 +465,20 @@ served live at findatalk.com; this one should never be public.
   so the ledger's day-over-day "reads" figure is accounts only. Everyone's
   counts come from `dailyReads/{date}` (idea 84, `countDailyRead`).
 
+- **`@capacitor-firebase/authentication` bundles the Facebook SDK on iOS by
+  default** (its SwiftPM default traits are Google + Facebook), even when
+  `providers` lists no Facebook sign-in, and that SDK's privacy manifest adds
+  `ep1.facebook.com` to `NSPrivacyTrackingDomains`. Fixed by
+  `experimental.ios.spm.packageTraits: {"@capacitor-firebase/authentication":
+  ["Google"]}` plus `swiftToolsVersion: "6.1"` (required for traits) in
+  `capacitor.config.json`; `npx cap sync` writes `traits: ["Google"]` into
+  `CapApp-SPM/Package.swift`. Drop "Google" too and Google sign-in breaks.
+  Package.resolved still lists facebook-ios-sdk; that's normal. Check an
+  archive with `ls FindATalk.app/Frameworks`: no `FBSDK*`.
+- **Accepting the Xcode license gates `git` and `python3` too** on this Mac
+  (both are Xcode shims). After a new Xcode installs, nothing works until
+  `sudo xcodebuild -license accept`, which only Brad can run.
+
 ## Talk of the Day
 
 - **The Talk of the Day is not the same worldwide: devices east of UTC
