@@ -276,7 +276,7 @@ served live at findatalk.com; this one should never be public.
   labels at all; hardcode static labels instead.
 - **New IAP code once got accidentally nested inside `initApp()`'s
   closure instead of top-level**, which silently broke an unrelated
-  function (`renderBadgesList()`) elsewhere in the file — a reminder that
+  function (`renderBadgesList()`, now `renderBadgesView()`) elsewhere in the file — a reminder that
   top-level function placement in this single-file app is easy to get
   wrong and can break features that have nothing to do with what you're
   adding. See "closure-scoping trap" below.
@@ -337,6 +337,21 @@ served live at findatalk.com; this one should never be public.
   `navigator.canShare({files})`.
 
 ## App architecture / code-organization gotchas
+
+- **A badge check can run before `initBadgesUI()`.** `initApp()` calls
+  `checkPendingRead()` early, and a talk left open before the restart gets
+  credited there. Anything that must happen before the first badge check
+  (awarding newly added tiers silently, for one) has to sit at the very top
+  of `initApp()`, not in `initBadgesUI()`, or those people get a pop-up for
+  every tier they passed long ago.
+
+- **`earnedBadges` values aren't always dates.** `1` means "earned before
+  this badge was added" and `2` "earned earlier" (merge or import). Both are
+  truthy and ignored by `firstReadDay()`. Never pass a value straight to
+  `new Date()` (it gives 1969/1970): use `badgeEarnedDate()` (null when
+  unknown) or `badgeEarnedText()`. When adding tiers to an existing kind,
+  also change the `findATalkBadgeTiersSeeded` key so they are seeded
+  silently again.
 
 - **`onCloudUserChanged` can run before later parts of `initApp()` exist.**
   If auth resolved before `initApp()` reached the line that assigns the
@@ -756,7 +771,7 @@ iOS keeps only 64 pending local notifications and silently drops the rest; Andro
 
 ## Manual read marks (read vs. verified read)
 
-`readKeys` still means "shows a Read checkmark" and now includes manual marks. A read is **verified** when `visitCounts[key] > 0` or it's in `readKeys` without a `manualReads` entry (old reads predate visit counts). Everything earned — badges, the support/rating milestone asks, the TOTD calendar check, the read-log backfill — must use `isVerifiedRead()` / `verifiedReadCount()`, never `readKeys.size`. Study-record displays (Unique Talks Read, Read/Unread filters, plans) use `readKeys`.
+`readKeys` still means "shows a Read checkmark" and now includes manual marks. A read is **verified** when `visitCounts[key] > 0` or it's in `readKeys` without a `manualReads` entry (old reads predate visit counts). Everything earned — badges, the support/rating milestone asks, the TOTD calendar check, the read-log backfill — must use `isVerifiedRead()` / `verifiedReadCount()`, never `readKeys.size`. Study-record displays (Conference Talks Read, All Your Reading, Read/Unread filters, plans) use `readKeys`.
 
 Unreads sync through `readUpdatedAt` (a timestamp per key, same `mergeTimestampedSet()` as favorites). `markRead()` and `setManualRead()` both stamp it; without that, another device's union re-adds an unread. `manualReads` entries are pruned after a merge for keys no longer in `readKeys`.
 

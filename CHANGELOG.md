@@ -10,7 +10,19 @@ this updated.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **Conferences Completed** in Your FindATalk: see how many General Conferences you've read every talk of, which ones you're closest to finishing, and exactly which talks are left. (Website live immediately; the app needs a new build.)
+- Many more badges, so the next one is never far off. Talks Read and Days in a Row have new steps in between, and there's a new kind, **Total Days**, which counts every day you've studied and never resets. You'll already have any you've passed. (Website live immediately; the app needs a new build.)
+- Finishing every talk in a conference now gets a little celebration. (Website live immediately; the app needs a new build.)
+
+### Changed
+- **My Badges** has a new look: medals in two groups with your progress to the next one. Tap Days in a Row to switch to Total Days, or tap any medal to see when you earned it and share it. (Website live immediately; the app needs a new build.)
+- The number at the top of Your FindATalk now counts General Conference talks only, with a bar showing how much of the library you've read. If you've also read devotionals or magazine articles, a new **All Your Reading** row counts everything. (Website live immediately; the app needs a new build.)
+- When one talk earns several badges, they now share one pop-up and one notification. (Website live immediately; the app needs a new build.)
+- Badges that arrive from another device or a restored backup now say "Earned earlier" instead of showing the day they arrived. (Website live immediately; the app needs a new build.)
+
+### Fixed
+- Restoring a backup no longer sets off badge celebrations for reading you'd already done. (Website live immediately; the app needs a new build.)
 
 ## [1.8.6] — 2026-12-16
 

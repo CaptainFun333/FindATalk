@@ -511,6 +511,19 @@
     }
   }
 
+  /* Idea 99 — badge medals. --medal is the palette's brass accent, darkened
+     where white on it would miss 4.5:1 (Brass and Celestial, light). Dark
+     mode's accents are pale, so the number goes dark instead. Must stay
+     after every palette block above: these only win by coming with the
+     same or higher specificity. */
+  :root{ --medal:#8a6a22; --on-medal:#ffffff; }
+  :root[data-palette="rose"], :root[data-palette="slate"], :root[data-palette="sage"]{ --medal:var(--brass); }
+  :root[data-palette="celestial"]{ --medal:#7f6426; }
+  :root[data-theme="dark"][data-palette]{ --medal:var(--brass); --on-medal:var(--paper); }
+  @media (prefers-color-scheme: dark){
+    :root:not([data-theme="light"])[data-palette]{ --medal:var(--brass); --on-medal:var(--paper); }
+  }
+
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
@@ -853,10 +866,9 @@
   /* APP ONLY (idea 45, Phase 1) — badges list + celebration modal. Same
      visual language as .settings-row/-text just above (Inter, --ink/
      --ink-soft) so this doesn't feel like a bolted-on second system. */
-  .badges-list{ display:flex; flex-direction:column; gap:14px; }
   .badge-row{ display:flex; align-items:center; gap:12px; }
   /* Every .badge-row before idea 54 only ever existed in the DOM because
-     renderBadgesList()'s string template included it or didn't — never
+     renderBadgesView()'s string template included it or didn't — never
      toggled via the `hidden` attribute on a row that stays in the DOM.
      idea 54's static #secretBadgeRow (native-only, hidden on web) is the
      first one that does, and it exposed a real gap: .badge-row's own
@@ -881,7 +893,138 @@
     display:block;
     font-family:'Inter',sans-serif; font-size:13px; color:var(--ink-soft); margin-top:2px;
   }
-  .badge-locked{ opacity:.55; }
+  /* Idea 99 — My Badges: medal groups. Colors come from classes, not
+     inline fills, so a palette or Light/Dark switch repaints them. */
+  .medal-section{ margin-bottom:20px; }
+  .medal-section-head{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .medal-section-head h4, .medal-special-h{
+    margin:0; font-family:'Lora',serif; font-weight:600; font-size:17px; color:var(--ink);
+  }
+  .medal-special-h{ margin-bottom:10px; }
+  .medal-earned-count{ flex-shrink:0; font-family:'Inter',sans-serif; font-size:12.5px; color:var(--ink-soft); }
+  .medal-flip{
+    min-height:36px; margin:-6px 0 -6px -10px; padding:0 12px 0 10px; cursor:pointer;
+    border:1px solid var(--line); border-radius:999px; background:var(--paper);
+    font:inherit; color:var(--ink);
+  }
+  .medal-flip span{ font-size:13px; color:var(--ink-soft); }
+  .medal-flip:hover{ border-color:var(--brass); }
+  .medal-progress{ margin:8px 0 12px; font-family:'Inter',sans-serif; font-size:13px; line-height:1.4; color:var(--ink-soft); }
+  .medal-progress strong{ color:var(--ink); }
+  .medal-grid{ display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:10px 6px; }
+  .medal-btn{
+    border:none; background:none; padding:0; min-height:52px; cursor:pointer;
+    display:grid; place-items:center; border-radius:8px;
+  }
+  .medal-svg{ display:block; width:100%; max-width:60px; height:auto; }
+  .medal-svg text{ font-family:'Lora',Georgia,serif; font-weight:700; }
+  .medal-svg .m-body{ fill:var(--medal); }
+  .medal-svg .m-num{ fill:var(--on-medal); }
+  .medal-svg .m-rim{ fill:none; stroke:var(--on-medal); stroke-opacity:.5; stroke-width:1.2; }
+  .medal-svg.is-major .m-body{ fill:var(--accent-fill); }
+  .medal-svg.is-major .m-num{ fill:var(--on-accent); }
+  .medal-svg.is-major .m-rim{ stroke:var(--on-accent); }
+  .medal-svg .m-track{ fill:var(--paper); stroke:var(--line); stroke-width:4; }
+  .medal-svg .m-fill{ fill:none; stroke:var(--brass); stroke-width:4; stroke-linecap:round; }
+  .medal-svg .m-num-next{ fill:var(--ink); }
+  .medal-svg .m-later{ fill:none; stroke:var(--line); stroke-width:1.5; stroke-dasharray:3 4; }
+  .medal-svg .m-num-later{ fill:var(--ink-soft); }
+  .medal-btn:focus-visible, .medal-flip:focus-visible, .medal-more:focus-visible, .medal-neighbors button:focus-visible,
+  .modal-back:focus-visible, .conf-row:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:2px; }
+  .medal-more{
+    display:block; width:100%; min-height:44px; margin-top:4px; border:none; background:none; cursor:pointer;
+    font-family:'Inter',sans-serif; font-size:12.5px; font-weight:600; color:var(--ink-soft);
+  }
+  .medal-more:hover{ color:var(--burgundy); }
+  .medal-library{
+    display:flex; align-items:center; gap:13px; margin:14px 0 4px; padding:13px;
+    border:1.5px dashed var(--line); border-radius:4px;
+  }
+  .medal-library.is-earned{ border:1px solid var(--brass); background:var(--tint); }
+  .medal-library .badge-row-text, .medal-special-row .badge-row-text{ flex:1; min-width:0; }
+  .medal-special-row{
+    background:var(--paper); border:1px solid var(--line); border-radius:4px;
+    padding:11px 13px; margin-bottom:8px;
+  }
+  .medal-detail{ text-align:center; padding:14px 8px 4px; font-family:'Inter',sans-serif; }
+  .medal-detail .medal-svg{ width:132px; max-width:none; margin:0 auto; }
+  .medal-detail h4{ margin:16px 0 0; font-family:'Lora',serif; font-weight:600; font-size:23px; color:var(--ink); }
+  .medal-detail p{ margin:6px 0 0; font-size:13.5px; line-height:1.45; color:var(--ink-soft); }
+  .medal-detail .btn-primary{ width:100%; justify-content:center; margin-top:22px; }
+  .medal-neighbors{ display:flex; justify-content:space-between; margin-top:8px; }
+  .medal-neighbors button{
+    min-height:44px; min-width:44px; border:none; background:none; cursor:pointer;
+    font-family:'Inter',sans-serif; font-size:13px; font-weight:600; color:var(--ink-soft);
+  }
+  .medal-neighbors button:hover{ color:var(--burgundy); }
+  .celebration-medals{ display:flex; flex-wrap:wrap; justify-content:center; gap:12px 14px; margin:12px 0 14px; }
+  .celebration-medals[hidden]{ display:none; }
+  .celebration-medal{ width:84px; font-family:'Inter',sans-serif; font-size:12px; font-weight:600; line-height:1.3; color:var(--ink); }
+  .celebration-medal .medal-svg{ width:64px; max-width:none; margin:0 auto 6px; }
+  .celebration-medal .badge-icon{ display:block; font-size:44px; height:64px; line-height:64px; margin-bottom:6px; }
+  .celebration-medals.is-single .celebration-medal{ width:auto; }
+  .celebration-medals.is-single .medal-svg{ width:96px; margin-bottom:0; }
+  .celebration-conference{
+    font-family:'Inter',sans-serif; font-size:13.5px; line-height:1.45; color:var(--ink-soft);
+    border-top:1px solid var(--line); padding-top:12px; margin:0 0 14px;
+  }
+  .celebration-conference strong{ display:block; color:var(--ink); }
+  .celebration-conference[hidden]{ display:none; }
+  .sr-only{ position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  /* A modal with steps inside it (My Badges, Conferences Completed). */
+  .modal-title-group{ display:flex; align-items:center; gap:2px; min-width:0; }
+  .modal-title-group h3{ outline:none; }
+  .modal-back{
+    flex-shrink:0; width:36px; height:36px; margin-left:-10px; padding:0; border:none; border-radius:4px;
+    background:none; cursor:pointer; font-size:26px; line-height:1; color:var(--ink-soft);
+  }
+  .modal-back:hover{ color:var(--burgundy); }
+  /* Idea 98 — conference progress, in Your FindATalk and on its own page. */
+  .progress-bar{ height:6px; border-radius:999px; background:var(--tint); border:1px solid var(--line); overflow:hidden; }
+  .progress-bar i{ display:block; height:100%; background:var(--brass); }
+  .conference-progress{ margin:-2px 0 18px; }
+  .conference-progress-text{
+    display:flex; justify-content:space-between; gap:8px; margin-top:6px;
+    font-family:'Inter',sans-serif; font-size:12px; color:var(--ink-soft);
+  }
+  .conference-progress-text span:last-child{ font-weight:600; flex-shrink:0; }
+  .all-reading-chev{ transition:transform .15s; }
+  .stats-talk-row[aria-expanded="true"] .all-reading-chev{ transform:rotate(90deg); }
+  .stats-talk-row[aria-expanded="true"]{ margin-bottom:0; border-radius:4px 4px 0 0; }
+  @media (prefers-reduced-motion: reduce){ .all-reading-chev{ transition:none; } }
+  .all-reading-body{ border:1px solid var(--line); border-top:none; border-radius:0 0 4px 4px; margin:0 0 14px; }
+  .all-reading-body[hidden], #allReadingSection[hidden]{ display:none; }
+  .all-reading-body div{
+    display:flex; justify-content:space-between; align-items:baseline; padding:11px 14px;
+    font-family:'Inter',sans-serif; font-size:13.5px; color:var(--ink);
+  }
+  .all-reading-body div + div{ border-top:1px solid var(--line); }
+  .all-reading-body dt, .all-reading-body dd{ margin:0; }
+  .all-reading-body dd{ font-weight:600; font-variant-numeric:tabular-nums; }
+  .conf-hero{ text-align:center; margin-bottom:18px; }
+  .conf-hero strong{ display:block; font-family:'Lora',serif; font-weight:700; font-size:34px; line-height:1.1; color:var(--ink); }
+  .conf-hero strong small{ font-size:18px; font-weight:500; color:var(--ink-soft); }
+  .conf-hero span{ display:block; margin-top:4px; font-family:'Inter',sans-serif; font-size:13px; color:var(--ink-soft); }
+  .conf-box{ background:var(--paper); border:1px solid var(--line); border-radius:4px; margin-bottom:16px; overflow:hidden; }
+  .conf-row{
+    display:block; width:100%; min-height:44px; padding:11px 13px; text-align:left; cursor:pointer;
+    border:none; background:none; font-family:'Inter',sans-serif; color:var(--ink);
+  }
+  .conf-box > .conf-row + .conf-row, .conf-box > .conf-row + .conf-decade, .conf-decade + .conf-row,
+  .conf-decade .conf-row{ border-top:1px solid var(--line); }
+  .conf-row:focus-visible{ outline-offset:-2px; }
+  .conf-row:hover .conf-row-name{ color:var(--burgundy); }
+  .conf-row-line{ display:flex; justify-content:space-between; align-items:baseline; gap:8px; }
+  .conf-row-name{ font-size:14px; font-weight:600; }
+  .conf-row-note{ font-size:12.5px; color:var(--ink-soft); }
+  .conf-row-note.is-done{ font-weight:600; color:var(--ink); }
+  .conf-row .progress-bar{ height:5px; margin-top:7px; }
+  .conf-row.is-more{ text-align:center; font-size:13px; font-weight:600; color:var(--ink-soft); }
+  .conf-chev{ display:inline-block; }
+  .conf-row[aria-expanded="true"] .conf-chev{ transform:rotate(90deg); }
+  .conf-decade{ background:var(--paper-raised); }
+  .conf-decade .conf-row{ padding-left:24px; }
+  .conf-talks .list-item{ padding:16px 14px; }
   /* ---------- My Stats modal (idea 73) ----------
      .stat-grid/.stat-cell reuse .badge-row's neighboring visual language
      (paper/line/radius already established for these small stat/status
@@ -910,7 +1053,7 @@
   .stat-cell-toggle:hover{ border-color:var(--brass); }
   .stat-cell-toggle:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:2px; }
   /* Idea 75 follow-up — persistent tint while showing the "alternate"
-     number (Talks Remaining / Longest Streak), not just a one-off flash:
+     number (Conference Talks Left / Longest Streak), not just a one-off flash:
      answers "which of the two am I looking at right now" at a glance if
      you look away and back, not only at the instant you tap. The .2s
      transition above still gives a soft flash-in the moment you toggle,
@@ -921,6 +1064,9 @@
     .stat-cell-toggle{ transition:none; }
   }
   .stat-cell-swap{ color:var(--ink-soft); font-size:10px; }
+  /* "Conference Talks Read ⇆" has to fit one line on a normal phone. */
+  .stat-cell-toggle{ padding-left:4px; padding-right:4px; }
+  .stat-cell-toggle .stat-label{ letter-spacing:.01em; }
   .stats-row-label{
     font-family:'Inter',sans-serif; font-size:10px; font-weight:700; letter-spacing:.06em;
     text-transform:uppercase; color:var(--brass); margin:0 0 8px;
@@ -3977,6 +4123,24 @@
        land on TOP of the calendar still open behind it, not underneath
        it — real bug found where "Add to a List" from a picked TOTD day
        was rendering invisibly behind the calendar modal. -->
+  <!-- Idea 98 — Conferences Completed. Opened from its row in Your
+       FindATalk (#trophyModalOverlay, which closes while this is up). It's
+       this early in the markup because every .modal-overlay shares one
+       z-index: its talk rows open the list, note, share and citation
+       modals below, which have to land on top of it. -->
+  <div class="modal-overlay" id="conferencesModalOverlay" hidden>
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="conferencesModalTitle">
+      <div class="modal-header">
+        <div class="modal-title-group">
+          <button type="button" class="modal-back" id="conferencesModalBack" aria-label="Back">&lsaquo;</button>
+          <h3 id="conferencesModalTitle" tabindex="-1">Conferences Completed</h3>
+        </div>
+        <button type="button" class="modal-close" id="conferencesModalClose" aria-label="Close">&times;</button>
+      </div>
+      <div id="conferencesModalBody"></div>
+    </div>
+  </div>
+
   <div class="modal-overlay" id="totdCalendarModalOverlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="totdCalendarModalTitle">
       <div class="modal-header">
@@ -4455,8 +4619,8 @@
       </div>
 
       <!-- Idea 75 — each cell toggles between two related numbers on tap
-           (Unique Talks Read <-> Talks Remaining; Day Streak <-> Longest
-           Streak), see renderTrophyPreview(). Real <button>s, not styled
+           (Conference Talks Read <-> Conference Talks Left; Day Streak <->
+           Longest Streak), see renderTrophyPreview(). Real <button>s, not styled
            <div>s, so Enter/Space/click all work natively — no manual
            role="button"/keydown wiring needed, unlike the streak pill's
            own <div>-based workaround. -->
@@ -4471,12 +4635,41 @@
       <div class="stat-grid">
         <button type="button" class="stat-cell stat-cell-toggle" id="trophyPreviewReadsCell">
           <p class="stat-value" id="trophyPreviewReads">0</p>
-          <p class="stat-label"><span id="trophyPreviewReadsLabel">Unique Talks Read</span> <span class="stat-cell-swap" aria-hidden="true">&#8646;</span></p>
+          <p class="stat-label"><span id="trophyPreviewReadsLabel">Conference Talks Read</span> <span class="stat-cell-swap" aria-hidden="true">&#8646;</span></p>
         </button>
         <button type="button" class="stat-cell stat-cell-toggle" id="trophyPreviewStreakCell">
           <p class="stat-value" id="trophyPreviewStreak">0</p>
           <p class="stat-label"><span id="trophyPreviewStreakLabel">Day Streak</span> <span class="stat-cell-swap" aria-hidden="true">&#8646;</span></p>
         </button>
+      </div>
+
+      <!-- Idea 98 — the bar's shape is hidden from screen readers; the text
+           under it says the same thing. -->
+      <div class="conference-progress">
+        <div class="progress-bar" aria-hidden="true"><i id="conferenceProgressFill"></i></div>
+        <div class="conference-progress-text"><span id="conferenceProgressText"></span><span id="conferenceProgressPct"></span></div>
+      </div>
+
+      <p class="stats-row-label">Conferences Completed</p>
+      <button type="button" class="stats-context-row stats-talk-row" id="conferencesRow">
+        <span class="badge-icon" aria-hidden="true">&#127963;&#65039;</span>
+        <span class="badge-row-text"><strong id="conferencesRowTitle"></strong><span id="conferencesRowNote"></span></span>
+        <span class="stats-talk-chev" aria-hidden="true">&rsaquo;</span>
+      </button>
+
+      <!-- Only shown once something outside General Conference has been read. -->
+      <div id="allReadingSection" hidden>
+        <p class="stats-row-label">All Your Reading</p>
+        <button type="button" class="stats-context-row stats-talk-row" id="allReadingRow" aria-expanded="false" aria-controls="allReadingBody">
+          <span class="badge-icon" aria-hidden="true">&#128218;</span>
+          <span class="badge-row-text"><strong id="allReadingTitle"></strong><span>Conference, devotionals, magazines</span></span>
+          <span class="stats-talk-chev all-reading-chev" aria-hidden="true">&rsaquo;</span>
+        </button>
+        <dl class="all-reading-body" id="allReadingBody" hidden>
+          <div><dt>General Conference</dt><dd id="allReadingConference"></dd></div>
+          <div><dt>Devotionals</dt><dd id="allReadingDevotionals"></dd></div>
+          <div><dt>Church magazines</dt><dd id="allReadingMagazines"></dd></div>
+        </dl>
       </div>
 
       <p class="stats-row-label">Days Active</p>
@@ -4575,10 +4768,13 @@
   <div class="modal-overlay" id="badgesModalOverlay" hidden>
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="badgesModalTitle">
       <div class="modal-header">
-        <h3 id="badgesModalTitle">My Badges</h3>
+        <div class="modal-title-group">
+          <button type="button" class="modal-back" id="badgesModalBack" aria-label="Back">&lsaquo;</button>
+          <h3 id="badgesModalTitle" tabindex="-1">My Badges</h3>
+        </div>
         <button type="button" class="modal-close" id="badgesModalClose" aria-label="Close">&times;</button>
       </div>
-      <div class="badges-list" id="badgesModalList"></div>
+      <div id="badgesModalList"></div>
     </div>
   </div>
 
@@ -4633,17 +4829,20 @@
 
   <!-- APP ONLY (idea 45, Phase 1) — the celebratory moment shown the
        instant a new badge is earned. Separate from the list modal above
-       (different purpose: a one-time celebration vs. a browsable record),
-       queued one at a time — see showNextBadgeCelebration() in the script. -->
+       (different purpose: a one-time celebration vs. a browsable record).
+       Everything one read earned shares one pop-up, a finished conference
+       included — see showNextBadgeCelebration() in the script. -->
   <div class="modal-overlay" id="badgeCelebrationModalOverlay" hidden>
     <div class="modal badge-celebration-modal" role="dialog" aria-modal="true" aria-labelledby="badgeCelebrationTitle">
       <h3 id="badgeCelebrationTitle"></h3>
+      <div class="celebration-medals" id="badgeCelebrationMedals" hidden></div>
       <p class="modal-copy" id="badgeCelebrationDesc"></p>
+      <p class="celebration-conference" id="badgeCelebrationConference" hidden></p>
       <!-- Idea 90 — the sign-in pitch, attached to a Talks Read badge
            (never its own pop-up here). Shown/hidden per badge by
            showNextBadgeCelebration(); see the idea 90 block in the script. -->
       <div class="sign-in-ask-attach" id="badgeSignInAsk" hidden>
-        <p class="sign-in-ask-attach-h">&#128272; Keep this badge safe</p>
+        <p class="sign-in-ask-attach-h">&#128272; <span id="badgeSignInAskHeading">Keep this badge safe</span></p>
         <ul class="sign-in-ask-perks slim">
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4,12.5 9.5,18 20,5.5"/></svg>Your badges, streak, notes, and lists, backed up</li>
           <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="4,12.5 9.5,18 20,5.5"/></svg>Pick up on your phone, tablet, or computer</li>
@@ -5321,7 +5520,7 @@ document.addEventListener('keydown', (e)=>{
    earning its keep once almost everything it revealed was already
    visible right here. Same open/close pattern as every other modal.
    readKeys/visitCounts/loadStreak()/earnedBadges are all top-level, same
-   as renderBadgesList()/mostReadTalk() elsewhere in this file — safe to
+   as renderBadgesView()/mostReadTalk() elsewhere in this file — safe to
    reference before their own declarations further down, since this only
    ever runs later, on an actual open/click, not at parse time.
 ------------------------------------------------------------------*/
@@ -5414,10 +5613,12 @@ function paintReadsCycle(){
 }
 function renderTrophyPreview(){
   const streak = loadStreak();
+  const reads = readingCounts(); // idea 98 — every number on this panel comes from this one count
   document.getElementById('trophyPreviewReads').textContent =
-    trophyShowRemaining ? Math.max(TALKS.length - [...readKeys].filter(k=> !DEVO_KEYS.has(k)).length, 0) : readKeys.size;
+    formatCount(trophyShowRemaining ? reads.conferenceLeft : reads.conference);
   document.getElementById('trophyPreviewReadsLabel').textContent =
-    trophyShowRemaining ? 'Talks Remaining' : 'Unique Talks Read';
+    trophyShowRemaining ? 'Conference Talks Left' : 'Conference Talks Read';
+  renderConferenceProgress(reads);
   document.getElementById('trophyPreviewStreak').textContent =
     trophyShowLongest ? streak.longest : streak.count;
   document.getElementById('trophyPreviewStreakLabel').textContent =
@@ -5432,7 +5633,7 @@ function renderTrophyPreview(){
     `${streak.activeDays.length} of the last ${ACTIVE_DAYS_WINDOW} days`;
   // Talks read before visit counting existed (or restored from a backup
   // without counts) sit in readKeys with no visitCounts entry — count each
-  // read talk at least once so the total can never dip below Unique Talks Read.
+  // read talk at least once so the total can never dip below the talks read.
   let totalReads = 0;
   for (const key in visitCounts){
     if (!readKeys.has(key)) totalReads += visitCounts[key];
@@ -5463,6 +5664,54 @@ function renderTrophyPreview(){
   renderJourney(streak);
 }
 
+/* Idea 98 — the conference bar, the Conferences Completed row and the All
+   Your Reading row. "Left" is only ever said about General Conference:
+   devotionals and magazines are extras, not a backlog. */
+function conferencePercentText(read, total){
+  if (!read || !total) return '0%';
+  const pct = Math.floor(read / total * 100); // rounded down, so 100% means every talk
+  return pct < 1 ? 'Less than 1%' : `${pct}%`;
+}
+function renderConferenceProgress(reads){
+  document.getElementById('conferenceProgressFill').style.width =
+    `${reads.conferenceTotal ? reads.conference / reads.conferenceTotal * 100 : 0}%`;
+  document.getElementById('conferenceProgressText').textContent =
+    `${formatCount(reads.conference)} of ${formatCount(reads.conferenceTotal)} conference talks`;
+  document.getElementById('conferenceProgressPct').textContent = conferencePercentText(reads.conference, reads.conferenceTotal);
+
+  const confs = conferenceProgress();
+  const done = confs.filter(c=> !c.left).length;
+  const next = conferencesClosestToDone(confs)[0];
+  let title, note = '';
+  if (done && done === confs.length){
+    title = `All ${confs.length} conferences`;
+  } else if (done){
+    title = `${done} of ${confs.length} conferences`;
+    if (next) note = `Next up: ${next.label}, ${next.left} left`;
+  } else if (next){
+    title = `Your first is ${next.left} talk${next.left === 1 ? '' : 's'} away`;
+    note = `${next.label}: ${next.read} of ${next.total} read`;
+  } else {
+    title = `${confs.length} conferences to explore`;
+  }
+  document.getElementById('conferencesRowTitle').textContent = title;
+  document.getElementById('conferencesRowNote').textContent = note;
+  document.getElementById('conferencesRowNote').hidden = !note;
+
+  document.getElementById('allReadingSection').hidden = !(reads.devotionals || reads.magazines);
+  document.getElementById('allReadingTitle').textContent =
+    reads.all === 1 ? '1 talk or article' : `${formatCount(reads.all)} talks and articles`;
+  document.getElementById('allReadingConference').textContent = formatCount(reads.conference);
+  document.getElementById('allReadingDevotionals').textContent = formatCount(reads.devotionals);
+  document.getElementById('allReadingMagazines').textContent = formatCount(reads.magazines);
+}
+function setAllReadingOpen(open){
+  document.getElementById('allReadingRow').setAttribute('aria-expanded', String(open));
+  document.getElementById('allReadingBody').hidden = !open;
+}
+document.getElementById('allReadingRow').addEventListener('click', ()=>{
+  setAllReadingOpen(document.getElementById('allReadingBody').hidden);
+});
 /* Idea 80 — "Your Journey," one calendar year at a time, with ‹ year ›
    arrows reaching any year that has dated reads. Talks read = different
    talks with at least one dated read that year (real readLog plus its
@@ -5487,20 +5736,26 @@ function journeyYearsWithData(streak){
   Object.values(manualReads).forEach(addDay);
   return [...years].sort((a, b)=> a - b);
 }
+// Every distinct day with study on it, as a Set of "yyyy-mm-dd" — all time,
+// or only the days starting with `prefix` ("2026-"). Shared by Your Journey
+// and the Total Days badges (idea 99). Hand-marked reads don't add a day.
+function studyDays(streak, prefix = ''){
+  const days = new Set();
+  const add = d=>{ if (typeof d === 'string' && d.startsWith(prefix)) days.add(d); };
+  [readLog, readLogEstimated].forEach(log=> Object.keys(log).forEach(k=> (log[k] || []).forEach(add)));
+  [studyDaysEstimated, streak.activeDays || [], conferenceDays].forEach(list=> list.forEach(add));
+  return days;
+}
 // One year's numbers — shared by Your Journey and the year-end reveal
 // (idea 81), so the two can never disagree.
 function journeyYearStats(year, streak){
   const prefix = `${year}-`;
   const inYear = d=> typeof d === 'string' && d.startsWith(prefix);
   const talks = new Set();
-  const days = new Set();
+  const days = studyDays(streak, prefix);
   [readLog, readLogEstimated].forEach(log=>{
-    Object.keys(log).forEach(key=>{
-      (log[key] || []).forEach(d=>{ if (inYear(d)){ talks.add(key); days.add(d); } });
-    });
+    Object.keys(log).forEach(key=>{ if ((log[key] || []).some(inYear)) talks.add(key); });
   });
-  studyDaysEstimated.forEach(d=>{ if (inYear(d)) days.add(d); });
-  (streak.activeDays || []).forEach(d=>{ if (inYear(d)) days.add(d); });
   // Talks marked read by hand count as talks read that year (the day they
   // were marked) but not as days studied — that's a streak-side number.
   Object.keys(manualReads).forEach(key=>{ if (readKeys.has(key) && inYear(manualReads[key])) talks.add(key); });
@@ -5668,6 +5923,7 @@ function openTrophyModal(){
   trophyShowLongest = false;
   readsCycleIndex = null;
   journeyYear = null;
+  setAllReadingOpen(false);
   renderTrophyPreview();
   renderSignInNudgeRow(); // idea 90
   trophyModalOverlay.hidden = false;
@@ -5678,6 +5934,19 @@ function openTrophyModal(){
 }
 function closeTrophyModal(){
   trophyModalOverlay.hidden = true;
+}
+// Back from My Badges or Conferences Completed: the panel as it was left,
+// not a fresh open, with focus on the row that was tapped.
+function returnToTrophyPanel(rowId){
+  renderTrophyPreview();
+  trophyModalOverlay.hidden = false;
+  document.getElementById(rowId).focus();
+}
+// A read, a hand mark or a sync can land while any of these is on screen.
+function refreshOpenProgressViews(){
+  if (!trophyModalOverlay.hidden) renderTrophyPreview();
+  conferencesModal.render();
+  badgesModal.render();
 }
 document.getElementById('trophyBtn').addEventListener('click', openTrophyModal);
 // Idea 85 — the Most-Read Talk row opens that talk's ticket. Closes the
@@ -6047,21 +6316,20 @@ document.addEventListener('keydown', (e)=>{
   if (e.key === 'Escape' && !signInAskModalOverlay.hidden) closeSignInAsk();
 });
 
-/* Form A — the box inside a Talks Read badge celebration. Decided per
-   badge in showNextBadgeCelebration() via renderBadgeSignInAsk().
-   badgeSignInAskFor remembers which badge it was shown for, so a
-   re-render of that same badge (checkForNewBadges() re-calls
-   showNextBadgeCelebration() while one is open) keeps it, and a second
-   tier crossed in the same sitting doesn't show it again (the cooldown
-   would stop that anyway). */
+/* Form A — the box inside a badge celebration that includes a Talks Read
+   badge. Decided once per pop-up, in showNextBadgeCelebration() via
+   renderBadgeSignInAsk(). badgeSignInAskFor remembers which badge it was
+   shown for, so a re-render while the pop-up is still open (another read
+   landed) keeps the box and doesn't use up a second ask. */
 let badgeSignInAskFor = null;
-let resumeBadgesAfterSignIn = false; // set when Sign In left badges still queued
+let resumeBadgesAfterSignIn = false; // set when Sign In left something still queued
 let skipSupportAskOnDrain = false;  // one-shot — see showNextBadgeCelebration()
-function renderBadgeSignInAsk(badge){
+function renderBadgeSignInAsk(items){
   const box = document.getElementById('badgeSignInAsk');
   if (!box) return;
-  if (badgeSignInAskFor !== badge){
-    if (badge.kind === 'reading' && !badgeSignInAskFor && signInAskEligible()){
+  if (!items.includes(badgeSignInAskFor)){
+    const badge = items.find(item=> item.kind === 'reading');
+    if (badge && !badgeSignInAskFor && signInAskEligible()){
       badgeSignInAskFor = badge;
       document.getElementById('badgeSignInAskNeverBtn').hidden = !recordSignInAsk();
     } else {
@@ -6069,14 +6337,16 @@ function renderBadgeSignInAsk(badge){
       return;
     }
   }
+  document.getElementById('badgeSignInAskHeading').textContent =
+    items.filter(item=> item.id).length > 1 ? 'Keep these badges safe' : 'Keep this badge safe';
   box.hidden = loadSignInAsk().optedOut;
 }
 document.getElementById('badgeSignInAskBtn').addEventListener('click', ()=>{
-  // This badge has been seen; close the celebration and go to sign-in.
-  // Any badges still queued wait for the sign-in modal to close, and the
+  // Everything in this pop-up has been seen; close it and go to sign-in.
+  // Anything still queued waits for the sign-in modal to close, and the
   // support ask is skipped this time so it can't stack on top of it
   // (it's only recorded when shown, so it just comes at a later milestone).
-  badgeCelebrationQueue.shift();
+  dropShownCelebration();
   document.getElementById('badgeCelebrationModalOverlay').hidden = true;
   resumeBadgesAfterSignIn = badgeCelebrationQueue.length > 0;
   if (!resumeBadgesAfterSignIn) badgeSignInAskFor = null;
@@ -6348,20 +6618,157 @@ document.getElementById('showMeAroundBtn').addEventListener('click', ()=>{
    (#statsBadgesLink, wired further down) — no separate "My Badges"
    button anymore, see idea 75's 2026-09-22 follow-up for why that would
    now be a duplicate entry point to the exact same modal. */
-const badgesModalOverlay = document.getElementById('badgesModalOverlay');
-function openBadgesModal(){
-  renderBadgesList();
-  badgesModalOverlay.hidden = false;
+/* A modal with steps inside it: My Badges (idea 99) and Conferences
+   Completed (idea 98). Back, Escape and Android's back button all go one
+   step back, and from the first step return to Your FindATalk; Close and
+   the backdrop leave altogether. `render(view)` fills the body and returns
+   the title. Going deeper puts focus on the title; coming back puts it on
+   `returnTo` (a selector for whatever was tapped). */
+function steppedModal(id, returnRowId, render){
+  const overlay = document.getElementById(`${id}ModalOverlay`);
+  const box = overlay.querySelector('.modal');
+  const titleEl = document.getElementById(`${id}ModalTitle`);
+  let steps = [{ view: 'main' }];
+  const current = ()=> steps[steps.length - 1];
+  const modal = {
+    isOpen: ()=> !overlay.hidden,
+    render(){
+      if (overlay.hidden) return;
+      const top = box.scrollTop;
+      titleEl.textContent = render(current());
+      box.scrollTop = top;
+    },
+    show(step){ // moves to `step` in place of the current one
+      steps[steps.length - 1] = step;
+      modal.render();
+      box.scrollTop = 0;
+      titleEl.focus({ preventScroll: true });
+    },
+    push(step, returnTo){
+      Object.assign(current(), { scroll: box.scrollTop, returnTo });
+      steps.push(step);
+      modal.show(step);
+    },
+    open(){
+      steps = [{}];
+      overlay.hidden = false;
+      modal.show({ view: 'main' });
+    },
+    close(){ overlay.hidden = true; },
+    back(){
+      if (steps.length < 2){ modal.close(); returnToTrophyPanel(returnRowId); return; }
+      steps.pop();
+      modal.render();
+      box.scrollTop = current().scroll || 0;
+      (box.querySelector(current().returnTo) || titleEl).focus({ preventScroll: true });
+    }
+  };
+  document.getElementById(`${id}ModalBack`).addEventListener('click', modal.back);
+  document.getElementById(`${id}ModalClose`).addEventListener('click', modal.close);
+  overlay.addEventListener('click', (e)=>{ if (e.target === overlay) modal.close(); });
+  // Capture phase, and only when nothing sits on top: otherwise the Escape
+  // that closes a note (or the panel this returns to) would act here too.
+  document.addEventListener('keydown', (e)=>{
+    if (e.key !== 'Escape' || overlay.hidden) return;
+    if (document.querySelectorAll('.modal-overlay:not([hidden])').length > 1) return;
+    const markMenu = document.querySelector('.read-mark-menu');
+    if (markMenu && !markMenu.hidden) return;
+    e.stopPropagation();
+    modal.back();
+  }, true);
+  return modal;
 }
-function closeBadgesModal(){
-  badgesModalOverlay.hidden = true;
-}
-document.getElementById('badgesModalClose').addEventListener('click', closeBadgesModal);
-badgesModalOverlay.addEventListener('click', (e)=>{
-  if (e.target === badgesModalOverlay) closeBadgesModal();
+const badgesModal = steppedModal('badges', 'statsBadgesLink', renderBadgesView);
+const conferencesModal = steppedModal('conferences', 'conferencesRow', renderConferencesView);
+
+/* Idea 98 — the Conferences Completed page: an overview, and one
+   conference's talks. Both halves of its state below last only as long as
+   the page is open. */
+const CONFERENCES_DONE_SHOWN = 2;
+let conferencesShowAllDone = false;
+let conferencesOpenDecades = new Set();
+document.getElementById('conferencesRow').addEventListener('click', ()=>{
+  conferencesShowAllDone = false;
+  conferencesOpenDecades = new Set();
+  closeTrophyModal();
+  conferencesModal.open();
 });
-document.addEventListener('keydown', (e)=>{
-  if (e.key === 'Escape' && !badgesModalOverlay.hidden) closeBadgesModal();
+function conferenceRowHtml(c, withBar){
+  // Nothing is said to be "left" in a conference nobody has started.
+  const note = !c.left ? `<span class="conf-row-note is-done"><span aria-hidden="true">&#10003; </span>All ${c.total}<span class="sr-only"> read</span></span>`
+    : `<span class="conf-row-note">${c.read ? `${c.left} left` : `${c.total} talks`}</span>`;
+  return `<button type="button" class="conf-row" data-conference="${c.key}">
+    <span class="conf-row-line"><span class="conf-row-name">${c.label}</span>${note}</span>
+    ${withBar ? `<span class="progress-bar" style="display:block" aria-hidden="true"><i style="width:${c.read / c.total * 100}%"></i></span>` : ''}
+  </button>`;
+}
+function renderConferencesView(step){
+  const body = document.getElementById('conferencesModalBody');
+  const confs = conferenceProgress();
+  if (step.view === 'conference'){
+    const conf = confs.find(c=> c.key === step.key);
+    body.innerHTML = `<div class="conf-hero"><span>${conf.left ? `${conf.read} of ${conf.total} read` : `All ${conf.total} talks read`}</span></div>`;
+    [['Left to read', conf.talks.filter(t=> !isRead(t))], ['Read', conf.talks.filter(isRead)]].forEach(([label, talks])=>{
+      if (!talks.length) return;
+      const heading = document.createElement('p');
+      heading.className = 'stats-row-label';
+      heading.textContent = label;
+      const box = document.createElement('div');
+      box.className = 'conf-box conf-talks';
+      talks.forEach(t=> box.appendChild(onBuildTalkRow(t)));
+      body.append(heading, box);
+    });
+    return conf.label;
+  }
+  const done = confs.filter(c=> !c.left);
+  const close = conferencesClosestToDone(confs).slice(0, 3);
+  const section = (label, html)=> `<p class="stats-row-label">${label}</p><div class="conf-box">${html}</div>`;
+  let html = confs.length ? `<div class="conf-hero">
+    <strong>${done.length} <small>of ${confs.length}</small></strong>
+    <span>Every talk read, ${confs[confs.length - 1].label} to ${confs[0].label}</span>
+  </div>` : '';
+  if (close.length) html += section('Closest to finishing', close.map(c=> conferenceRowHtml(c, true)).join(''));
+  if (done.length){
+    const shown = conferencesShowAllDone ? done : done.slice(0, CONFERENCES_DONE_SHOWN);
+    html += section('Completed', shown.map(c=> conferenceRowHtml(c)).join('')
+      + (shown.length < done.length ? `<button type="button" class="conf-row is-more" data-show-all>Show all ${done.length}</button>` : ''));
+  }
+  const decades = new Map();
+  confs.forEach(c=>{
+    const decade = Math.floor(c.year / 10) * 10;
+    if (!decades.has(decade)) decades.set(decade, []);
+    decades.get(decade).push(c);
+  });
+  html += section('By decade', [...decades].map(([decade, list])=>{
+    const finished = list.filter(c=> !c.left).length;
+    const open = conferencesOpenDecades.has(decade);
+    const note = finished ? `${finished} of ${list.length} completed` : `${list.length} conference${list.length === 1 ? '' : 's'}`;
+    return `<button type="button" class="conf-row" data-decade="${decade}" aria-expanded="${open}">
+      <span class="conf-row-line"><span class="conf-row-name">${decade}s</span><span class="conf-row-note">${note} <span class="conf-chev" aria-hidden="true">&rsaquo;</span></span></span>
+    </button>${open ? `<div class="conf-decade">${list.map(c=> conferenceRowHtml(c)).join('')}</div>` : ''}`;
+  }).join(''));
+  body.innerHTML = html;
+  return 'Conferences Completed';
+}
+document.getElementById('conferencesModalBody').addEventListener('click', (e)=>{
+  const row = e.target.closest('.conf-row');
+  if (!row) return;
+  if (row.dataset.conference){
+    const key = row.dataset.conference;
+    conferencesModal.push({ view: 'conference', key }, `[data-conference="${key}"]`);
+  } else if (row.dataset.decade){
+    const decade = Number(row.dataset.decade);
+    if (!conferencesOpenDecades.delete(decade)) conferencesOpenDecades.add(decade);
+    conferencesModal.render();
+    document.querySelector(`#conferencesModalBody [data-decade="${decade}"]`).focus({ preventScroll: true });
+  } else {
+    conferencesShowAllDone = true;
+    conferencesModal.render();
+    // Focus the first conference the tap revealed.
+    const firstNew = conferenceProgress().filter(c=> !c.left)[CONFERENCES_DONE_SHOWN];
+    const rows = [...document.querySelectorAll(`#conferencesModalBody [data-conference="${firstNew.key}"]`)];
+    if (rows[0]) rows[0].focus({ preventScroll: true });
+  }
 });
 
 // Sourced from visitCounts, not readKeys — same reasoning as idea 55's
@@ -6396,7 +6803,7 @@ streakBadgeEl.addEventListener('keydown', (e)=>{
 // here — one authoritative badge display, not two that could drift.
 document.getElementById('statsBadgesLink').addEventListener('click', ()=>{
   closeTrophyModal();
-  openBadgesModal();
+  badgesModal.open();
 });
 
 /* APP ONLY (idea 45, Phase 1) — badge celebration modal wiring. Opened
@@ -7250,7 +7657,7 @@ const CONFERENCE_DAYS_KEY = 'findATalkConferenceDays';
 const READ_META_KEY = 'findATalkReadMeta';
 // Talks the person marked read by hand ("I studied this somewhere else"):
 // {talkKey: "yyyy-mm-dd" they were marked}. They show a Read checkmark and
-// count toward lists, plans and Unique Talks Read, but never touch the
+// count toward lists, plans and Conference Talks Read, but never touch the
 // streak, visit counts, read log, badges, the community counter or the
 // Talk of the Day calendar — see isVerifiedRead() and setManualRead().
 const MANUAL_READS_KEY = 'findATalkManualReads';
@@ -7358,6 +7765,9 @@ let onDeleteMyAccount = null;
 // top-level click handler (the "Your FindATalk" panel) needs showTicket(),
 // which is inside initApp(). Assigned next to checkForSharedTalkLink().
 let onOpenTalkTicket = null;
+// Idea 98 — buildListItemRow(), which is nested in initApp(), for the
+// Conferences Completed page's talk rows.
+let onBuildTalkRow = null;
 // Idea 67 — same indirection-slot pattern again, same real bug caught
 // live (not just reasoned about): openSupportModal() is defined inside
 // initApp()'s closure (alongside initSupportUI(), which assigns this
@@ -7553,6 +7963,70 @@ function conferenceVerifiedReadCount(){
   readKeys.forEach(k=>{ if (!manualReads[k] && !DEVO_KEYS.has(k)) keys.add(k); });
   return keys.size;
 }
+/* Idea 98 — the one count behind every "talks read" number in Your
+   FindATalk and its share card. Matches the library against readKeys, not
+   the other way round, so a leftover key for a talk no longer in the data
+   can't be counted. Talks marked read by hand count here (it's a study
+   record); badges use the verified counts above. */
+function readingCounts(){
+  const conference = (TALKS || []).filter(isRead).length;
+  const conferenceTotal = (TALKS || []).length;
+  const magazineIds = new Set(DEVO_SOURCES.filter(src=> src.kind === 'magazine').map(src=> src.id));
+  const others = DEVO_TALKS.filter(isRead);
+  const magazines = others.filter(t=> magazineIds.has(talkSource(t))).length;
+  const devotionals = others.length - magazines;
+  return { conference, conferenceTotal, conferenceLeft: conferenceTotal - conference,
+    devotionals, magazines, all: conference + devotionals + magazines };
+}
+// Every General Conference, newest first, with how much of it has been read.
+function conferenceProgress(){
+  const byKey = new Map();
+  (TALKS || []).forEach(talk=>{
+    const key = `${talk[2]}-${talk[3]}`;
+    let conf = byKey.get(key);
+    if (!conf){
+      conf = { key, year: Number(talk[2]), label: `${monthName(talk[3])} ${talk[2]}`, talks: [], read: 0 };
+      byKey.set(key, conf);
+    }
+    conf.talks.push(talk);
+    if (isRead(talk)) conf.read++;
+  });
+  return [...byKey.values()]
+    .map(conf=> Object.assign(conf, { total: conf.talks.length, left: conf.talks.length - conf.read }))
+    .sort((a, b)=> a.key < b.key ? 1 : -1);
+}
+// Started but not finished, fewest talks left first; ties stay newest first.
+function conferencesClosestToDone(confs){
+  return confs.filter(c=> c.read && c.left).sort((a, b)=> a.left - b.left);
+}
+function formatCount(n){ return n.toLocaleString('en-US'); }
+
+/* Finishing a conference gets a line in the celebration pop-up, once ever
+   per device. This remembers which ones are spoken for; null = never set up
+   on this device. Not in earnedBadges on purpose: a finished conference
+   isn't a badge. */
+const CELEBRATED_CONFERENCES_KEY = 'findATalkCelebratedConferences';
+let celebratedConferences = null;
+try { celebratedConferences = JSON.parse(localStorage.getItem(CELEBRATED_CONFERENCES_KEY)); } catch(err){ /* treated as never set up */ }
+if (!Array.isArray(celebratedConferences)) celebratedConferences = null;
+function setCelebratedConferences(keys){
+  celebratedConferences = keys;
+  try { localStorage.setItem(CELEBRATED_CONFERENCES_KEY, JSON.stringify(keys)); } catch(err){ /* not fatal */ }
+}
+// First run, and after a sync or import: whatever is already complete was
+// finished some other time, so it never sets off a pop-up here.
+function silentlyCelebrateConferences(){
+  const done = conferenceProgress().filter(c=> !c.left).map(c=> c.key);
+  setCelebratedConferences([...new Set([...(celebratedConferences || []), ...done])]);
+}
+// The conference a just-credited read completed, or null.
+function conferenceFinishedBy(talk){
+  if (DEVO_KEYS.has(talkKey(talk))) return null;
+  const conf = conferenceProgress().find(c=> c.key === `${talk[2]}-${talk[3]}`);
+  if (!conf || conf.left || (celebratedConferences || []).includes(conf.key)) return null;
+  setCelebratedConferences([...(celebratedConferences || []), conf.key]);
+  return conf;
+}
 // What a talk's badge says: 'read' (has the checkmark), 'opened' (tapped
 // open but not yet away long enough to count), or null (nothing). Opened
 // only means something for a talk still in Recently Viewed.
@@ -7591,6 +8065,7 @@ function setManualRead(talks, read){
   if (onNeedCfmRefresh) onNeedCfmRefresh();
   if (onNeedCollectionRefresh) onNeedCollectionRefresh();
   if (onNeedPlansRefresh) onNeedPlansRefresh();
+  refreshOpenProgressViews(); // idea 98 — a row on the Conferences Completed page can be marked by hand
   return changed;
 }
 // Label for a bulk bar's mark button given its selection (a Map of
@@ -7853,7 +8328,9 @@ function checkPendingRead(){
   const awayMs = Date.now() - departedAt;
   clearPendingRead();
   if (awayMs < MIN_AWAY_TO_COUNT_READ_MS) return; // back too fast to count — the talk just stays "Opened"
+  const wasUnread = !isRead(talk);
   markRead(talk);
+  const finishedConference = wasUnread ? conferenceFinishedBy(talk) : null; // idea 98
   incrementVisitCount(talk, new Date(departedAt)); // idea 55 — keeps counting past the first credited read, unlike markRead() above. Idea 80: dated by the day the talk was opened, same rule as touchStreak() below
   creditPlansForRead(talk, new Date(departedAt)); // idea 88 — study plans: the separate "Plan" chip
   reportDailyRead(talk, new Date(departedAt)); // idea 84 — anonymous count for the ledger calendar
@@ -7882,7 +8359,6 @@ function checkPendingRead(){
   // defined (see onTicketReadBadgeSync's declaration), and this calls
   // through it instead of referencing the nested function by name.
   if (onTicketReadBadgeSync) onTicketReadBadgeSync();
-  checkForNewBadges(); // reading-count badges (idea 45)
   // Idea 70 — captured BEFORE touchStreak() runs: if `lastDate` is already
   // today, a read already got credited earlier today and this is the
   // SECOND one — the exact moment a streak salvage (if one was snapshotted
@@ -7895,7 +8371,11 @@ function checkPendingRead(){
   touchStreak(new Date(departedAt)); // credits the day the talk was actually OPENED, not whatever day this happens to be resolving on — see touchStreak()'s own comment
   applyStreakSalvageIfEligible(creditDay, alreadyCreditedToday);
   renderStreak();
-  checkForNewBadges(); // streak badges (idea 45) — called again since streak.longest may have just changed too
+  // Once, after the read AND the streak are both in, so everything this read
+  // earned shares one pop-up and one notification, and a support ask can't
+  // open before the streak badges have had their say.
+  checkForNewBadges(finishedConference);
+  refreshOpenProgressViews();
   updateStreakRiskNotification(); // Phase 2 (idea 45) — cancels today's at-risk nudge now that it's been credited; a no-op on web/no-permission
 }
 
@@ -8348,34 +8828,45 @@ function creditConferenceDay(){
    Available on every platform — the donation model means nothing is
    withheld from the web build, badges included.
 
-   Tiers, matching the settled plan: streak badges read from
-   streak.longest (the permanent high-water mark, not the current streak
-   count — a badge shouldn't un-earn itself just because today's streak
-   broke), reading-count badges read from readKeys.size. No new data
-   collection needed — both signals already exist. */
+   Three kinds (idea 99): 'reading' counts talks read (verified reads
+   only), 'streak' reads streak.longest (the permanent high-water mark, so
+   a badge doesn't un-earn itself when a streak breaks), and 'days' counts
+   every distinct day studied, which a missed day can't take away. Ids are
+   permanent: earnedBadges is keyed by them. Adding tiers later needs a new
+   BADGE_TIERS_SEEDED_KEY value, or people already past them get a pop-up
+   (see seedNewBadgeTiers()). */
+const READING_TIERS = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 750, 1000, 1500, 2000, 2500, 3000, 3500, 4000];
+const STREAK_TIERS = [3, 7, 14, 30, 60, 100, 150, 200, 250, 300, 365, 500, 730, 1000];
+const DAYS_TIERS = [10, 25, 50, 75, 100, 150, 200, 250, 300, 365, 500, 750, 1000, 1500, 2000];
 const BADGE_DEFS = [
-  {id:'streak-7',    kind:'streak',  threshold:7,    label:'7-Day Streak',      desc:'Studied 7 days in a row'},
-  {id:'streak-30',   kind:'streak',  threshold:30,   label:'30-Day Streak',     desc:'Studied 30 days in a row'},
-  {id:'streak-100',  kind:'streak',  threshold:100,  label:'100-Day Streak',    desc:'Studied 100 days in a row'},
-  {id:'streak-365',  kind:'streak',  threshold:365,  label:'365-Day Streak',    desc:'Studied 365 days in a row'},
-  {id:'reading-10',  kind:'reading', threshold:10,   label:'10 Talks Read',     desc:'Read 10 talks'},
-  {id:'reading-50',  kind:'reading', threshold:50,   label:'50 Talks Read',     desc:'Read 50 talks'},
-  {id:'reading-100', kind:'reading', threshold:100,  label:'100 Talks Read',    desc:'Read 100 talks'},
-  {id:'reading-250', kind:'reading', threshold:250,  label:'250 Talks Read',    desc:'Read 250 talks'},
-  {id:'reading-500', kind:'reading', threshold:500,  label:'500 Talks Read',    desc:'Read 500 talks'},
-  {id:'reading-1000',kind:'reading', threshold:1000, label:'1,000 Talks Read',  desc:'Read 1,000 talks'},
-  {id:'reading-2000',kind:'reading', threshold:2000, label:'2,000 Talks Read',  desc:'Read 2,000 talks'},
-  {id:'reading-3000',kind:'reading', threshold:3000, label:'3,000 Talks Read',  desc:'Read 3,000 talks'},
+  ...READING_TIERS.map(n=> ({id:`reading-${n}`, kind:'reading', threshold:n, label:`${formatCount(n)} Talks Read`, desc:`Read ${formatCount(n)} talks`})),
   // "The Whole Library" — the one deliberate exception to "never re-check
   // or un-earn" below: threshold is a FUNCTION (the current library size,
   // which grows every conference, not a fixed number) and `canUnearn`
   // lets checkForNewBadges() take it away again the moment new talks
   // land and the reader hasn't caught up yet. Decided: un-earning wipes
-  // it clean back to a plain locked row, no "completed once" memory kept.
-  {id:'whole-library',kind:'reading', threshold:()=>TALKS.length, label:'The Whole Library', desc:'Read every talk in the app', canUnearn:true}
+  // it clean back to a plain unearned card, no "completed once" memory kept.
+  {id:'whole-library', kind:'reading', threshold:()=> (TALKS || []).length, label:'The Whole Library', desc:'Read every General Conference talk', canUnearn:true},
+  ...STREAK_TIERS.map(n=> ({id:`streak-${n}`, kind:'streak', threshold:n, label:`${formatCount(n)}-Day Streak`, desc:`Studied ${formatCount(n)} days in a row`})),
+  ...DAYS_TIERS.map(n=> ({id:`days-${n}`, kind:'days', threshold:n, label:`${formatCount(n)} Total Days`, desc:`Studied on ${formatCount(n)} different days`}))
 ];
 const BADGES_KEY = 'findATalkBadges';
-let earnedBadges = {}; // {badgeId: earnedAtTimestamp}, append-only — never un-earned
+// {badgeId: earnedAtTimestamp}, append-only — never un-earned. A badge whose
+// real date isn't known holds one of the two small markers below instead.
+// They're truthy, so "earned" checks work, but they are NOT dates: always go
+// through badgeEarnedDate()/badgeEarnedText() to show one.
+const EARNED_BEFORE_ADDED = 1; // already past this tier when it was introduced
+const EARNED_ELSEWHERE = 2;    // arrived with a sync or a backup
+let earnedBadges = {};
+function badgeEarnedDate(id){
+  const ts = earnedBadges[id];
+  return ts > EARNED_ELSEWHERE ? new Date(ts) : null;
+}
+function badgeEarnedText(id){
+  const date = badgeEarnedDate(id);
+  if (date) return `Earned ${date.toLocaleDateString('en-US', {month:'long', day:'numeric', year:'numeric'})}`;
+  return earnedBadges[id] === EARNED_BEFORE_ADDED ? 'Earned before this badge was added' : 'Earned earlier';
+}
 function loadBadges(){
   try {
     const raw = localStorage.getItem(BADGES_KEY);
@@ -8388,15 +8879,38 @@ function saveBadges(){
 }
 loadBadges();
 
-/* Queue rather than a single pending badge, in case more than one tier
-   is crossed in the same check (e.g. importing a backup that instantly
-   raises readKeys.size past several reading thresholds at once). Shown
-   one at a time so each gets its own clear celebratory moment instead of
-   a cluttered combined message. */
+/* Where someone stands on a badge. badgeFacts() is the only place these
+   numbers are worked out; pass one in when checking many badges at once. */
+function badgeFacts(){
+  const streak = loadStreak();
+  return {
+    reading: verifiedReadCount(),
+    library: conferenceVerifiedReadCount(),
+    streak: streak.longest,
+    // activeDays only reaches back 365 days, so an old long streak can
+    // outnumber the days still on record. Nobody has a longer streak than
+    // total days, so the larger of the two is the better answer.
+    days: Math.max(studyDays(streak).size, streak.longest)
+  };
+}
+function badgeProgress(def, facts = badgeFacts()){
+  return def.id === 'whole-library' ? facts.library : facts[def.kind];
+}
+function badgeTarget(def){ return typeof def.threshold === 'function' ? def.threshold() : def.threshold; }
+
+/* What the celebration pop-up still has to show: badge defs, a finished
+   conference ({ conference }), or the Supporter thank-you ({ emoji, label,
+   desc }). Everything but the Supporter one shares a single pop-up, however
+   many tiers one read crossed; Supporter is its own moment and waits. */
 let badgeCelebrationQueue = [];
+let shownCelebration = [];
+function dropShownCelebration(){
+  badgeCelebrationQueue = badgeCelebrationQueue.filter(item=> !shownCelebration.includes(item));
+  shownCelebration = [];
+}
 function showNextBadgeCelebration(){
   const overlay = document.getElementById('badgeCelebrationModalOverlay');
-  if (!overlay) return; // web build — no modal in the DOM to show
+  if (!overlay) return;
   if (!badgeCelebrationQueue.length){
     overlay.hidden = true;
     badgeSignInAskFor = null; // idea 90 — this queue run is over
@@ -8406,80 +8920,124 @@ function showNextBadgeCelebration(){
     maybeShowSupportMilestoneAsk(); // idea 67 — only once badge celebrations (if any) have fully drained, so the two overlays never stack
     return;
   }
-  const badge = badgeCelebrationQueue[0];
-  document.getElementById('badgeCelebrationTitle').textContent = `${badge.emoji || '🎉'} ${badge.label}`;
-  document.getElementById('badgeCelebrationDesc').textContent = badge.desc;
-  renderBadgeSignInAsk(badge); // idea 90
+  const isShared = item=> !!(item.id || item.conference);
+  shownCelebration = isShared(badgeCelebrationQueue[0]) ? badgeCelebrationQueue.filter(isShared) : [badgeCelebrationQueue[0]];
+  const badges = shownCelebration.filter(item=> item.id);
+  const finished = shownCelebration.filter(item=> item.conference).map(item=> item.conference);
+  const single = badges.length === 1 ? badges[0] : null;
+  const medalsEl = document.getElementById('badgeCelebrationMedals');
+  const confEl = document.getElementById('badgeCelebrationConference');
+  let title, desc = '';
+  if (single){
+    title = `🎉 ${single.label}`;
+    desc = single.desc;
+  } else if (badges.length){
+    title = `You earned ${badges.length} badges!`;
+  } else if (finished.length){
+    title = `🎉 You finished ${finished[0].label}!`;
+    desc = `All ${finished[0].total} talks read`;
+  } else {
+    title = `${shownCelebration[0].emoji} ${shownCelebration[0].label}`;
+    desc = shownCelebration[0].desc;
+  }
+  document.getElementById('badgeCelebrationTitle').textContent = title;
+  const descEl = document.getElementById('badgeCelebrationDesc');
+  descEl.textContent = desc;
+  descEl.hidden = !desc;
+  medalsEl.hidden = !badges.length;
+  medalsEl.classList.toggle('is-single', !!single);
+  medalsEl.innerHTML = badges.map(def=> `<div class="celebration-medal">${
+    def.canUnearn ? '<span class="badge-icon" aria-hidden="true">🏛️</span>' : medalSvg(def, 'earned')
+  }${single ? '' : def.label}</div>`).join('');
+  const lines = badges.length ? finished : finished.slice(1); // the first one is the title when it's on its own
+  confEl.hidden = !lines.length;
+  confEl.innerHTML = lines.map(c=> `<strong>You finished ${c.label}!</strong> All ${c.total} talks read`).join('<br>');
+  renderBadgeSignInAsk(shownCelebration); // idea 90
   overlay.hidden = false;
   notePopupShownToday(); // idea 76
 }
 function dismissBadgeCelebration(){
-  badgeCelebrationQueue.shift();
+  dropShownCelebration();
   showNextBadgeCelebration();
 }
 
-/* Called after readKeys or the streak change (see checkPendingRead()
-   above) — compares current progress against BADGE_DEFS, records any
-   newly-crossed tier (append-only, keyed by real earn time), and queues a
-   celebration for each. Safe to call often — badges already in
-   earnedBadges are skipped, so this is a no-op once everything's earned. */
-/* Called right after a cloud merge (sign-in on a new device, or a live
-   snapshot pulling in another device's progress) — backfills earnedBadges
-   for any threshold the merged data already clears, with no celebration
-   queued. Merged progress reflects things the person already did
-   elsewhere, not something that just happened on this device, so it
-   shouldn't pop the "you just earned this!" modal the next time
-   checkForNewBadges() runs (e.g. from the next talk they read here). */
-function silentlyBackfillBadgesFromMerge(){
-  const streak = loadStreak();
-  const readingCount = verifiedReadCount();
-  let changed = false;
+/* Records every badge already passed without a pop-up, a notification or
+   the trophy dot (the "seen" count goes up by as many, so a badge that was
+   genuinely waiting to be seen still is). `marker` stands in for the date
+   we don't have. */
+function awardBadgesSilently(marker){
+  const facts = badgeFacts();
+  let added = 0;
   BADGE_DEFS.forEach(def=>{
-    if (earnedBadges[def.id]) return;
-    const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
-    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
-    if (progress >= threshold){
-      earnedBadges[def.id] = Date.now();
-      changed = true;
-    }
+    if (earnedBadges[def.id] || badgeProgress(def, facts) < badgeTarget(def)) return;
+    earnedBadges[def.id] = marker;
+    added++;
   });
-  if (changed) saveBadges();
+  if (!added) return;
+  saveBadges();
+  try {
+    const seen = Number(localStorage.getItem(TROPHY_SEEN_BADGE_COUNT_KEY)) || 0;
+    localStorage.setItem(TROPHY_SEEN_BADGE_COUNT_KEY, String(seen + added));
+  } catch(err){ /* ignore */ }
 }
-function checkForNewBadges(){
-  const streak = loadStreak();
-  const readingCount = verifiedReadCount();
-  let earnedSomething = false; // also true on a silent un-earn, so it still gets saved
+/* Idea 99 — once per device, for tiers this version introduced that the
+   person is already past. Has to run before the first checkForNewBadges()
+   of the session, which is NOT initBadgesUI()'s: initApp() opens by
+   crediting a read left pending from last time. */
+const BADGE_TIERS_SEEDED_KEY = 'findATalkBadgeTiersSeeded';
+function seedNewBadgeTiers(){
+  try { if (localStorage.getItem(BADGE_TIERS_SEEDED_KEY)) return; } catch(err){ return; }
+  awardBadgesSilently(EARNED_BEFORE_ADDED);
+  try { localStorage.setItem(BADGE_TIERS_SEEDED_KEY, '1'); } catch(err){ /* not fatal */ }
+}
+/* Called right after a cloud merge (sign-in on a new device, or a live
+   snapshot pulling in another device's progress) or a backup import.
+   Merged progress reflects things the person already did elsewhere, not
+   something that just happened on this device, so neither its badges nor
+   its finished conferences should celebrate on the next talk read here. */
+function silentlyBackfillBadgesFromMerge(){
+  awardBadgesSilently(EARNED_ELSEWHERE);
+  silentlyCelebrateConferences(); // idea 98
+}
+/* Called after a read or the streak changes (see checkPendingRead()) —
+   compares progress against BADGE_DEFS, records any newly-crossed tier, and
+   shows one celebration and one notification for the lot. Safe to call
+   often: earned badges are skipped. `finishedConference` (idea 98) joins the
+   same pop-up but is never a badge: no count, no dot, no notification. */
+function checkForNewBadges(finishedConference = null){
+  const facts = badgeFacts();
+  const earned = [];
+  let changed = false; // also true on a silent un-earn, so it still gets saved
   BADGE_DEFS.forEach(def=>{
-    const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
-    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
+    const reached = badgeProgress(def, facts) >= badgeTarget(def);
     if (earnedBadges[def.id]){
       // Every badge except "The Whole Library" stops here — never
       // re-checked or un-earned once earned, same as always. Only a
       // `canUnearn` def keeps going, and only to silently take the badge
       // back (no celebration for losing it) if new talks outpaced it.
-      if (def.canUnearn && progress < threshold){
+      if (def.canUnearn && !reached){
         delete earnedBadges[def.id];
-        earnedSomething = true;
+        changed = true;
       }
       return;
     }
-    if (progress < threshold) return;
+    if (!reached) return;
     earnedBadges[def.id] = Date.now();
-    earnedSomething = true;
-    badgeCelebrationQueue.push(def);
-    notifyMilestoneAchieved(def); // Phase 2 — alongside, not instead of, the in-app celebration below
+    earned.push(def);
+    changed = true;
   });
-  if (earnedSomething){
+  if (changed){
     saveBadges();
     updateTrophyDot(); // idea 75 — lights the trophy button live, not just at next launch
+  }
+  if (earned.length) notifyMilestonesAchieved(earned); // Phase 2 — alongside, not instead of, the in-app celebration below
+  badgeCelebrationQueue.push(...earned);
+  if (finishedConference) badgeCelebrationQueue.push({ conference: finishedConference });
+  if (earned.length || finishedConference){
     showNextBadgeCelebration(); // its own empty-queue branch chains into maybeShowSupportMilestoneAsk() once dismissed
   } else {
-    // idea 67 — no new badge this time, so showNextBadgeCelebration() (and
+    // idea 67 — nothing to celebrate, so showNextBadgeCelebration() (and
     // its chained milestone check) never runs on its own; check directly.
-    // A reading-badge tier and a support-milestone tier landing on the
-    // SAME call (e.g. both fire at 10) is instead handled by the branch
-    // above, since maybeShowSupportMilestoneAsk() itself re-checks
-    // readKeys.size fresh rather than trusting a value passed in.
     maybeShowSupportMilestoneAsk();
     maybeShowRatingAsk(); // idea 76 — after the support check, so a support ask that just opened (and set the popup-today flag) wins the day
   }
@@ -8487,7 +9045,7 @@ function checkForNewBadges(){
 
 /* ---- Native IAP tip jar — Supporter status/rendering (idea 67's real
    replacement, see PROJECT_HANDOFF.md). Top-level, not inside initApp(),
-   specifically because renderBadgesList() below (also top-level) needs to
+   specifically because renderBadgesView() below (also top-level) needs to
    read donationState directly — see startDonationSync()/stopDonationSync()
    further down (inside initApp(), alongside startCloudSync/stopCloudSync)
    for where this actually gets populated from donations/{uid}. */
@@ -8721,79 +9279,196 @@ function renderSupporterStarCluster(n){
   return `<div class="star-cluster" style="width:${w.toFixed(1)}px; height:${h.toFixed(1)}px;">${stars}</div>`;
 }
 
-/* Renders the full badges list modal — earned badges show their real
-   earn date, unearned ones show as locked with their threshold. */
-function renderBadgesList(){
-  const listEl = document.getElementById('badgesModalList');
-  if (!listEl) return;
-  const streak = loadStreak();
-  const readingCount = verifiedReadCount();
-  // Idea 54 — "Think Celestial!" is real static markup, not a BADGE_DEFS
-  // entry (it's earned by an event — finding the secret star — not a
-  // progress threshold, so it doesn't fit that array's shape), built here
-  // and placed at the TOP of the list, only when earned (never a locked
-  // row — nothing should hint it exists before it's found, same reasoning
-  // the secret star's own aria-label follows). Its own three-line subtext
-  // (description + a SEPARATE earned-date line) is the one deliberate
-  // exception to every other badge's single-line subtext — its title
-  // doesn't self-describe the way "10 Talks Read" does, so it still needs
-  // the description line.
-  let celestialRowHtml = '';
-  if (earnedBadges['think-celestial']){
-    const dateStr = new Date(earnedBadges['think-celestial']).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
-    celestialRowHtml = `<div class="badge-row badge-earned">
-      <span class="badge-icon">☀️</span>
-      <div class="badge-row-text"><strong>Think Celestial!</strong><span>Not everyone finds this one</span><span>earned ${dateStr}</span></div>
-      <button type="button" class="share-btn-icon badge-share-btn" data-badge-id="think-celestial" aria-label="Share this badge">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.7"></circle><circle cx="6" cy="12" r="2.7"></circle><circle cx="18" cy="19" r="2.7"></circle><line x1="8.4" y1="10.6" x2="15.6" y2="6.4"></line><line x1="8.4" y1="13.4" x2="15.6" y2="17.6"></line></svg>
-      </button>
-    </div>`;
+/* ---------------- Idea 99 — the My Badges window ----------------
+   Two groups of medals: Talks Read, and days, which flips between Days in a
+   Row and Total Days. Steps (see steppedModal()): 'main', 'group' (every
+   tier of one group) and 'badge' (one medal up close). */
+const BADGE_GROUPS = {
+  reading: { title: 'Talks Read', unit: 'talk' },
+  streak: { title: 'Days in a Row', unit: 'day' },
+  days: { title: 'Total Days', unit: 'day' }
+};
+const MAJOR_TIERS = { reading: [100, 500, 1000], streak: [100, 365, 1000], days: [100, 365, 1000] };
+const MEDALS_PER_ROW = 4;
+const BADGES_DAYS_VIEW_KEY = 'findATalkBadgesDaysView'; // which side of the days flip was last showing
+function badgesDaysKind(){ return readPref(BADGES_DAYS_VIEW_KEY, 'streak') === 'days' ? 'days' : 'streak'; }
+function medalPoints(count, radiusAt){
+  return Array.from({ length: count }, (_, i)=>{
+    const angle = (i + (count === 8 ? .5 : 0)) / count * 2 * Math.PI, r = radiusAt(i);
+    return `${(32 + r * Math.sin(angle)).toFixed(1)},${(32 - r * Math.cos(angle)).toFixed(1)}`;
+  }).join(' ');
+}
+// Round for talks, scalloped for days in a row, eight-sided for total days.
+function medalOutline(kind, radius, attrs){
+  if (kind === 'reading') return `<circle cx="32" cy="32" r="${radius}" ${attrs}/>`;
+  const points = kind === 'days' ? medalPoints(8, ()=> radius + 1) : medalPoints(24, i=> i % 2 ? radius * .88 : radius);
+  return `<polygon points="${points}" stroke-linejoin="round" ${attrs}/>`;
+}
+// state: 'earned' | 'next' | 'later'; `fill` (0 to 1) is how full the next one's ring is.
+function medalSvg(def, state, fill = 0){
+  const text = formatCount(def.threshold);
+  const size = { 1: 21, 2: 20, 3: 17 }[text.length] || 13;
+  const number = cls=> `<text x="32" y="${32 + size * .35}" text-anchor="middle" font-size="${size}" class="${cls}">${text}</text>`;
+  const ring = 2 * Math.PI * 28;
+  const major = state === 'earned' && MAJOR_TIERS[def.kind].includes(def.threshold);
+  const inner = state === 'earned'
+    ? medalOutline(def.kind, 30, 'class="m-body"') + '<circle cx="32" cy="32" r="23" class="m-rim"/>' + number('m-num')
+    : state === 'next'
+      ? '<circle cx="32" cy="32" r="28" class="m-track"/>'
+        + (fill > 0 ? `<circle cx="32" cy="32" r="28" class="m-fill" stroke-dasharray="${(ring * Math.min(fill, 1)).toFixed(1)} ${ring.toFixed(1)}" transform="rotate(-90 32 32)"/>` : '')
+        + number('m-num-next')
+      : medalOutline(def.kind, 28, 'class="m-later"') + number('m-num-later');
+  return `<svg class="medal-svg${major ? ' is-major' : ''}" viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
+}
+/* One group as the window shows it. `now` is what the next medal's ring and
+   text follow: for Days in a Row that's the streak going right now, not the
+   best one, which would suggest someone on day 23 is at 112 of 365. */
+function badgeGroup(kind, facts = badgeFacts()){
+  const defs = BADGE_DEFS.filter(d=> d.kind === kind);
+  return {
+    kind, defs,
+    medals: defs.filter(d=> !d.canUnearn),
+    library: defs.find(d=> d.canUnearn),
+    earnedCount: defs.filter(d=> earnedBadges[d.id]).length,
+    next: defs.find(d=> !earnedBadges[d.id]),
+    now: def=> kind === 'streak' ? settleStreak().count : badgeProgress(def, facts)
+  };
+}
+function medalState(group, def){
+  return earnedBadges[def.id] ? 'earned' : def === group.next ? 'next' : 'later';
+}
+function medalButtonHtml(group, def){
+  const state = medalState(group, def);
+  const now = group.now(def), target = badgeTarget(def);
+  const status = { earned: 'earned', next: `next, ${formatCount(now)} of ${formatCount(target)}`, later: 'not earned yet' }[state];
+  return `<button type="button" class="medal-btn" data-medal="${def.id}" aria-label="${def.label}, ${status}">${medalSvg(def, state, now / target)}</button>`;
+}
+function badgeProgressLine(group){
+  const { kind, next } = group;
+  if (!next) return "You've earned every one.";
+  const unit = BADGE_GROUPS[kind].unit;
+  const now = group.now(next);
+  const more = Math.max(badgeTarget(next) - now, 1);
+  const moreText = `<strong>${formatCount(more)} more ${unit}${more === 1 ? '' : 's'}</strong> to reach ${next.canUnearn ? next.label : formatCount(next.threshold)}`;
+  if (kind === 'days') return `${moreText}. This never resets.`;
+  if (kind === 'streak'){
+    const best = loadStreak().longest;
+    if (now <= 0) return best > 0 ? `Your best is ${formatCount(best)}. Read today to start a new one.` : 'Read a talk today to start your first.';
+    if (now < best) return `On day <strong>${formatCount(now)}</strong> now. Your best is ${formatCount(best)}.`;
   }
-  // Native IAP tip jar — Supporter, driven by donationState (synced from
-  // donations/{uid}, see startDonationSync()), not earnedBadges: it's
-  // neither a local progress threshold nor a one-time local event, it's
-  // whatever the cloud doc says right now, same as docs/donate.html's own
-  // renderSupporterStatus(). Placed above the Think Celestial row since,
-  // unlike that secret, there's nothing to hide about this one existing.
-  let supporterRowHtml = '';
+  return moreText;
+}
+function badgeShareIconHtml(id, label){
+  return `<button type="button" class="share-btn-icon badge-share-btn" data-badge-id="${id}" aria-label="Share your ${label} badge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="18" cy="5" r="2.7"></circle><circle cx="6" cy="12" r="2.7"></circle><circle cx="18" cy="19" r="2.7"></circle><line x1="8.4" y1="10.6" x2="15.6" y2="6.4"></line><line x1="8.4" y1="13.4" x2="15.6" y2="17.6"></line></svg>
+  </button>`;
+}
+function libraryCardHtml(group){
+  const def = group.library, earned = !!earnedBadges[def.id];
+  return `<div class="medal-library${earned ? ' is-earned' : ''}">
+    <span class="badge-icon" aria-hidden="true">🏛️</span>
+    <div class="badge-row-text"><strong>${def.label}</strong><span>${def.desc}</span><span>${
+      earned ? badgeEarnedText(def.id) : `${formatCount(group.now(def))} of ${formatCount(badgeTarget(def))}`
+    }</span></div>
+    ${earned ? badgeShareIconHtml(def.id, def.label) : ''}
+  </div>`;
+}
+function medalSectionHtml(group, headingHtml){
+  // Every earned medal, the next one, then enough later ones to fill the row.
+  const { medals, next, library } = group;
+  const earned = medals.filter(d=> earnedBadges[d.id]).length;
+  const want = Math.ceil((earned + (next && next !== library ? 1 : 0)) / MEDALS_PER_ROW) * MEDALS_PER_ROW;
+  let room = want - earned;
+  const shown = medals.filter(d=> earnedBadges[d.id] || room-- > 0);
+  const showLibrary = library && (earnedBadges[library.id] || next === library);
+  return `<section class="medal-section">
+    <div class="medal-section-head"><h4>${headingHtml}</h4><span class="medal-earned-count">${group.earnedCount} earned</span></div>
+    <p class="medal-progress">${badgeProgressLine(group)}</p>
+    <div class="medal-grid">${shown.map(d=> medalButtonHtml(group, d)).join('')}</div>
+    ${showLibrary ? libraryCardHtml(group) : ''}
+    ${next ? `<button type="button" class="medal-more" data-badge-group="${group.kind}" aria-label="See what's ahead in ${BADGE_GROUPS[group.kind].title}">See what's ahead</button>` : ''}
+  </section>`;
+}
+/* Supporter and the hidden badge aren't BADGE_DEFS entries (one is whatever
+   the cloud doc says, the other a one-time find). The section only exists
+   once there's something in it, and nothing here may hint at the hidden one
+   before it's found. */
+function specialBadgesHtml(){
+  let rows = '';
   if (donationState && Array.isArray(donationState.years) && donationState.years.length){
     const dateStr = new Date(donationState.activeUntil).toLocaleDateString('en-US', {month:'short', year:'numeric'});
     const statusText = isActiveSupporter()
       ? `Supported in ${joinYearsSentence(donationState.years)} — renews ${dateStr}`
       : `Supported in ${joinYearsSentence(donationState.years)} — expired, renew?`;
-    supporterRowHtml = `<div class="badge-row badge-earned">
+    rows += `<div class="badge-row medal-special-row">
       <div class="badge-icon">${renderSupporterStarCluster(donationState.years.length)}</div>
       <div class="badge-row-text"><strong>Supporter</strong><span>${statusText}</span></div>
-      <button type="button" class="share-btn-icon badge-share-btn" data-badge-id="supporter" aria-label="Share this badge">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.7"></circle><circle cx="6" cy="12" r="2.7"></circle><circle cx="18" cy="19" r="2.7"></circle><line x1="8.4" y1="10.6" x2="15.6" y2="6.4"></line><line x1="8.4" y1="13.4" x2="15.6" y2="17.6"></line></svg>
-      </button>
+      ${badgeShareIconHtml('supporter', 'Supporter')}
     </div>`;
   }
-  listEl.innerHTML = supporterRowHtml + celestialRowHtml + BADGE_DEFS.map(def=>{
-    const threshold = typeof def.threshold === 'function' ? def.threshold() : def.threshold;
-    const earnedAt = earnedBadges[def.id];
-    const progress = def.kind === 'streak' ? streak.longest : (def.id === 'whole-library' ? conferenceVerifiedReadCount() : readingCount);
-    if (earnedAt){
-      const dateStr = new Date(earnedAt).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
-      // Phase 3 (idea 45) — share button only on earned rows (nothing to
-      // share for a locked one). Plain data-badge-id + one delegated
-      // listener on the whole list (see badgesModalList's click listener
-      // below) rather than rewriting this function's simple string-
-      // template rendering into createElement/addEventListener per row.
-      return `<div class="badge-row badge-earned">
-        <span class="badge-icon">🏅</span>
-        <div class="badge-row-text"><strong>${def.label}</strong><span>${def.desc} — earned ${dateStr}</span></div>
-        <button type="button" class="share-btn-icon badge-share-btn" data-badge-id="${def.id}" aria-label="Share this badge">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="2.7"></circle><circle cx="6" cy="12" r="2.7"></circle><circle cx="18" cy="19" r="2.7"></circle><line x1="8.4" y1="10.6" x2="15.6" y2="6.4"></line><line x1="8.4" y1="13.4" x2="15.6" y2="17.6"></line></svg>
-        </button>
-      </div>`;
-    }
-    return `<div class="badge-row badge-locked">
-      <span class="badge-icon">🔒</span>
-      <div class="badge-row-text"><strong>${def.label}</strong><span>${def.desc} — ${progress} / ${threshold}</span></div>
+  if (earnedBadges['think-celestial']){
+    const dateStr = new Date(earnedBadges['think-celestial']).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
+    rows += `<div class="badge-row medal-special-row">
+      <span class="badge-icon" aria-hidden="true">☀️</span>
+      <div class="badge-row-text"><strong>Think Celestial!</strong><span>Not everyone finds this one</span><span>earned ${dateStr}</span></div>
+      ${badgeShareIconHtml('think-celestial', 'Think Celestial!')}
     </div>`;
-  }).join('');
+  }
+  return rows ? `<section><h4 class="medal-special-h">Special</h4>${rows}</section>` : '';
 }
+function badgeDetailHtml(def){
+  const group = badgeGroup(def.kind);
+  const now = group.now(def), target = badgeTarget(def);
+  const earned = !!earnedBadges[def.id];
+  const units = { reading: 'talks', streak: 'days in a row', days: 'days' }[def.kind];
+  const i = group.medals.indexOf(def);
+  const neighbor = (other, before)=> other
+    ? `<button type="button" data-medal-neighbor="${other.id}" aria-label="${before ? 'Previous' : 'Next'} badge: ${other.label}">${before ? '&lsaquo; ' : ''}${formatCount(other.threshold)}${before ? '' : ' &rsaquo;'}</button>`
+    : '<span></span>';
+  return `<div class="medal-detail">
+    ${medalSvg(def, medalState(group, def), now / target)}
+    <h4>${def.label}</h4>
+    <p>${earned ? badgeEarnedText(def.id) : `${formatCount(now)} of ${formatCount(target)} ${units}${def.kind === 'streak' ? ' so far' : ''}`}</p>
+    ${earned ? `<button type="button" class="btn btn-primary badge-share-btn" data-badge-id="${def.id}">Share this badge</button>` : ''}
+    <div class="medal-neighbors">${neighbor(group.medals[i - 1], true)}${neighbor(group.medals[i + 1], false)}</div>
+  </div>`;
+}
+// Fills the window for steppedModal() and returns its title.
+function renderBadgesView(step){
+  const listEl = document.getElementById('badgesModalList');
+  if (step.view === 'badge'){
+    listEl.innerHTML = badgeDetailHtml(BADGE_DEFS.find(d=> d.id === step.id));
+    return 'My Badges';
+  }
+  if (step.view === 'group'){
+    const group = badgeGroup(step.kind);
+    listEl.innerHTML = `<p class="medal-progress" style="margin-top:-8px">${group.earnedCount} earned, ${group.defs.length - group.earnedCount} ahead</p>
+      <div class="medal-grid">${group.medals.map(d=> medalButtonHtml(group, d)).join('')}</div>
+      ${group.library ? libraryCardHtml(group) : ''}`;
+    return BADGE_GROUPS[step.kind].title;
+  }
+  const facts = badgeFacts();
+  const daysKind = badgesDaysKind(), otherKind = daysKind === 'days' ? 'streak' : 'days';
+  listEl.innerHTML = medalSectionHtml(badgeGroup('reading', facts), BADGE_GROUPS.reading.title)
+    + medalSectionHtml(badgeGroup(daysKind, facts),
+      `<button type="button" class="medal-flip" data-days-flip="${otherKind}" aria-label="${BADGE_GROUPS[daysKind].title}. Tap to show ${BADGE_GROUPS[otherKind].title}">${BADGE_GROUPS[daysKind].title} <span aria-hidden="true">&#8646;</span></button>`)
+    + specialBadgesHtml();
+  return 'My Badges';
+}
+// Share buttons are handled separately, inside initApp() (see "share a milestone").
+document.getElementById('badgesModalList').addEventListener('click', (e)=>{
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const { medal, medalNeighbor, badgeGroup: kind, daysFlip } = btn.dataset;
+  if (medal) badgesModal.push({ view: 'badge', id: medal }, `[data-medal="${medal}"]`);
+  else if (medalNeighbor) badgesModal.show({ view: 'badge', id: medalNeighbor });
+  else if (kind) badgesModal.push({ view: 'group', kind }, `[data-badge-group="${kind}"]`);
+  else if (daysFlip){
+    writePref(BADGES_DAYS_VIEW_KEY, daysFlip);
+    badgesModal.render();
+    document.querySelector('#badgesModalList .medal-flip').focus({ preventScroll: true });
+  }
+});
 
 /* ---------------- APP ONLY — Phase 2 (idea 45): richer push notifications ----------------
    Reuses the daily reminder's existing LocalNotifications plumbing rather
@@ -8811,7 +9486,7 @@ const NEW_CONFERENCE_NOTIF_ID = 2;
 const STREAK_RISK_NOTIF_ID = 3;
 const WEEKLY_CFM_REMINDER_ID = 4;
 const STREAK_SALVAGE_NOTIF_ID = 5;
-const MILESTONE_NOTIF_ID_BASE = 100; // + BADGE_DEFS index, so up to 10 distinct milestone ids without colliding with anything above
+const MILESTONE_NOTIF_ID = 100; // one id for all badges. Clear of 1–5 above and the reminder ids (21–27, 200–239, 300–339, see DAILY_REMINDER_ID)
 const WEEKLY_CFM_ENABLED_KEY = 'findATalkWeeklyCfmReminderEnabled';
 const CFM_REMINDER_HOUR_KEY = 'findATalkCfmReminderHour';
 const CFM_REMINDER_MINUTE_KEY = 'findATalkCfmReminderMinute';
@@ -9089,18 +9764,18 @@ async function scheduleWeeklyCfmReminder(LocalNotifications){
    in-app celebration modal built in Phase 1 (see checkForNewBadges() just
    above), since that modal only helps if the person is still looking at
    the app right when it appears; this covers them seeing it later even if
-   they'd already backgrounded the app. Per-badge id (MILESTONE_NOTIF_ID_BASE
-   + its BADGE_DEFS index) so earning several at once produces several real
-   notifications, not one overwriting another. */
-async function notifyMilestoneAchieved(def){
+   they'd already backgrounded the app. One notification however many
+   badges the read earned, under one fixed id. */
+async function notifyMilestonesAchieved(defs){
   const LocalNotifications = await getGrantedLocalNotifications();
   if (!LocalNotifications) return;
+  const many = defs.length > 1;
   try {
     await LocalNotifications.schedule({
       notifications: [{
-        id: MILESTONE_NOTIF_ID_BASE + BADGE_DEFS.indexOf(def),
-        title: `🎉 ${def.label}`,
-        body: def.desc,
+        id: MILESTONE_NOTIF_ID,
+        title: many ? `🎉 You earned ${defs.length} badges!` : `🎉 ${defs[0].label}`,
+        body: many ? defs.map(d=> d.label).join(', ') : defs[0].desc,
         schedule: { at: new Date(Date.now() + 1000) }
       }]
     });
@@ -9802,6 +10477,10 @@ function speakerDisplayName(name){
 
 /* ---------------- build filter options ---------------- */
 function initApp(){
+// Ideas 98/99 — both must come before checkPendingRead() just below, which
+// can earn a real badge or finish a real conference.
+seedNewBadgeTiers();
+if (!celebratedConferences) silentlyCelebrateConferences();
 // Restores a pending read that survived a full JS reload (see the
 // PENDING_READ_KEY comment) and, if enough time already passed while this
 // was away, credits it immediately — covers the case where the app (not
@@ -16113,6 +16792,7 @@ function openTalkTicket(talk){
   revealSharedTicket();
 }
 onOpenTalkTicket = openTalkTicket;
+onBuildTalkRow = buildListItemRow; // idea 98
 
 /* Land at the top of Home first, then glide down to the shared talk's
    ticket and pulse it once. The delay isn't cosmetic: showZone()'s own
@@ -18040,6 +18720,7 @@ function applyCloudMergeAndRefresh(data){
   syncCollectionBtn();
   syncNoteBtn();
   syncReadBadge();
+  refreshOpenProgressViews(); // ideas 98/99
   maybeShowNextNoteConflict(); // idea 69 — after the repaint, so it never appears under stale content
 }
 
@@ -18131,6 +18812,9 @@ async function clearAllLocalDataAndSignOut(){
   conferenceDays = []; saveConferenceDays();
   try { localStorage.removeItem(READ_LOG_BACKFILLED_KEY); localStorage.removeItem(STUDY_DAYS_BACKFILLED_KEY); } catch(err){ /* not fatal */ }
   earnedBadges = {}; saveBadges();
+  setCelebratedConferences([]);
+  try { localStorage.removeItem(TROPHY_SEEN_BADGE_COUNT_KEY); } catch(err){ /* not fatal */ } // or the dot stays dark until the old badge count is passed again
+  updateTrophyDot();
   // The hidden "Think Celestial!" secret used to be left as a permanent
   // device preference here (see this function's own top comment) — but
   // that meant clearing data wiped the earnedBadges record while leaving
@@ -18214,8 +18898,8 @@ onDeleteMyAccount = deleteMyAccountFlow; // see the slot's own comment for why t
    doesn't belong in that merge.
 
    donationState itself, and the star-cluster rendering that reads it, live
-   top-level near BADGE_DEFS/renderBadgesList() (not here inside initApp())
-   — renderBadgesList() is a top-level function and can't see anything
+   top-level near BADGE_DEFS/renderBadgesView() (not here inside initApp())
+   — renderBadgesView() is a top-level function and can't see anything
    scoped inside initApp()'s own closure, the same reason startCloudSync/
    stopCloudSync/cloudDocRef above are only ever reached through the
    top-level onCloudUserChanged slot instead of being called directly. */
@@ -18244,7 +18928,7 @@ function startDonationSync(uid){
     }
     donationYearsSeen = nextYears;
     donationState = nextState;
-    renderBadgesList(); // no-op via its own listEl guard when the modal isn't in the DOM (web build)
+    badgesModal.render(); // the Supporter row, if the window is open
     // idea 67 — deliberately here, not in the app's cold-start init
     // sequence: donationState only exists once this (async) snapshot has
     // actually loaded, so checking earlier would always see it as null
@@ -18259,7 +18943,7 @@ function stopDonationSync(){
   if (donationUnsub){ donationUnsub(); donationUnsub = null; }
   donationYearsSeen = null;
   donationState = null;
-  renderBadgesList();
+  badgesModal.render();
   // idea 67 — signed-out/local-only is a known, final state (unlike
   // startDonationSync() above, nothing further will load), and null
   // donationState correctly means "never donated" for this bucket, so
@@ -18313,6 +18997,7 @@ backupImportInput.addEventListener('change', ()=>{
   if (!file) return;
   importBackupFile(file, (result, err)=>{
     if (err){ flashShareButton(backupImportBtn, 'Import failed'); return; }
+    silentlyBackfillBadgesFromMerge(); // same rule as a cloud merge: restored progress isn't news
     const {addedFavorites, addedLists, mergedLists, addedNotes} = result;
     const listsTouched = addedLists + mergedLists;
     flashShareButton(backupImportBtn, `Added ${addedFavorites} favorite${addedFavorites===1?'':'s'}, ${listsTouched} list${listsTouched===1?'':'s'}, ${addedNotes} note${addedNotes===1?'':'s'}`);
@@ -19606,14 +20291,14 @@ setupDailyReminder();
 initReminderSettingsToggle();
 initBadgesUI();
 initSupportUI();
-// Phase 3 (idea 45) — share a milestone. Delegated (renderBadgesList()
+// Phase 3 (idea 45) — share a milestone. Delegated (renderBadgesView()
 // rebuilds #badgesModalList's innerHTML from a plain string template, so
 // a per-row listener would just get thrown away on every re-render) — one
 // listener on the container, matched by the badge-share-btn class and its
 // data-badge-id. Attached here (inside initApp(), not near the rest of
 // the badges-modal wiring further up the file) specifically so it can see
 // shareText() — that whole "share" subsystem lives inside initApp()'s
-// closure, unlike BADGE_DEFS/renderBadgesList() which are top-level; a
+// closure, unlike BADGE_DEFS/renderBadgesView() which are top-level; a
 // listener attached outside initApp() genuinely cannot reach it. Caught
 // live as a real ReferenceError before landing here — see idea 45's notes.
 document.getElementById('badgesModalList').addEventListener('click', async (e)=>{
@@ -19646,7 +20331,7 @@ document.getElementById('badgesModalList').addEventListener('click', async (e)=>
   if (!label) return;
   const icon = isCelestial ? '☀️' : '🏅';
   const desc = isCelestial ? 'Not everyone finds this one' : def.desc;
-  const earnedAt = earnedBadges[btn.dataset.badgeId];
+  const earnedAt = badgeEarnedDate(btn.dataset.badgeId); // null when the date isn't known: the card just leaves that line off
   const imageBlob = await buildBadgeShareCardBlob({ icon, title: label, desc, earnedAt });
   shareText(`I just earned the "${label}" badge on FindATalk! 🎉 ${FINDATALK_URL}`, btn, imageBlob);
 });
@@ -19660,20 +20345,21 @@ document.getElementById('badgesModalList').addEventListener('click', async (e)=>
    closure. Reads the same source data renderTrophyPreview() does,
    recomputed fresh rather than scraped from the DOM, so it can't drift
    from whatever toggle state (remaining/longest) happens to be showing —
-   always Unique Talks Read + current streak, matching the card's own
+   always all talks read + current streak, matching the card's own
    fixed labels. */
 document.getElementById('trophyShareBtn').addEventListener('click', async (e)=>{
   const btn = e.currentTarget;
   const streak = loadStreak();
   const badgeCount = Object.keys(earnedBadges).length;
+  const talksRead = readingCounts().all; // idea 98 — same number as the panel's All Your Reading
   const imageBlob = await buildStatsShareCardBlob({
-    uniqueReads: readKeys.size,
+    uniqueReads: talksRead,
     streakCount: streak.count,
     activeDays: streak.activeDays.length,
     windowDays: ACTIVE_DAYS_WINDOW,
     badgeCount
   });
-  shareText(`My FindATalk journey so far — ${readKeys.size} talks read, ${streak.count}-day streak. 📖 ${FINDATALK_URL}`, btn, imageBlob);
+  shareText(`My FindATalk journey so far — ${talksRead} talks read, ${streak.count}-day streak. 📖 ${FINDATALK_URL}`, btn, imageBlob);
 });
 
 // Idea 81 — "Share my year" in the year-end reveal. Wired here for the
@@ -19783,7 +20469,7 @@ function closeTopmostModal(){
   if (!overlay('notifSettingsModalOverlay').hidden){ closeNotifSettings(); return true; }
   if (!overlay('settingsModalOverlay').hidden){ closeSettingsModal(); return true; }
   if (!overlay('trophyModalOverlay').hidden){ closeTrophyModal(); return true; }
-  if (!overlay('badgesModalOverlay').hidden){ closeBadgesModal(); return true; }
+  if (badgesModal.isOpen()){ badgesModal.back(); return true; }
   if (!overlay('supportModalOverlay').hidden){ closeSupportModal(); return true; }
   if (!overlay('supportAskModalOverlay').hidden){ closeSupportAsk(); return true; }
   if (!overlay('ratingAskModalOverlay').hidden){ closeRatingAsk(); return true; }
@@ -19801,6 +20487,7 @@ function closeTopmostModal(){
   if (!overlay('noteModalOverlay').hidden){ closeNoteModal(); return true; }
   if (!overlay('totdCalendarModalOverlay').hidden){ closeTotdCalendarModal(); return true; }
   if (!overlay('cfmCalendarModalOverlay').hidden){ closeCfmCalendarModal(); return true; }
+  if (conferencesModal.isOpen()){ conferencesModal.back(); return true; } // idea 98 — last, since its talk rows open the modals above
   const notifPermOverlay = overlay('notifPermModalOverlay');
   if (notifPermOverlay && !notifPermOverlay.hidden){
     const skipBtn = overlay('notifPermSkipBtn');

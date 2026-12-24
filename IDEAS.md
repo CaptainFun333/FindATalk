@@ -19,6 +19,8 @@ promise of what ships next. Grouped by status, most active first:
 93. Devotional sources — planned (a Source filter for Christmas, Relief Society, BYU Women's and young adult devotionals; same spec, ships after 92)
 94. Church magazine sources — in progress (built 2026-12-15, not yet pushed: Ensign 1971–2020, Liahona 2021+, New Era 1971–2020, For the Strength of Youth 2021+ and Friend as more Sources, about 2,900 leader-written articles; data only, so live for the website and 1.8.5+ apps on push; rerun `scripts/gather-magazines.js` monthly for new issues)
 95. BYU devotionals as a source — on hold (waiting on a reply from BYU Speeches about linking; General Authorities, general officers and all BYU presidents; first source linking off churchofjesuschrist.org, so it needs an app change and must stay out of older builds)
+98. Trophy case counts and Conferences Completed — in progress (built 2026-12-24 on branch `claude/trophy-case-counts-9b184a`, not yet on main; conference-only headline number, library progress bar, a Conferences Completed page; spec in `specs/98-trophy-case-counts.md`; apps need a new build)
+99. My Badges redesign and more badges — in progress (built 2026-12-24 with 98, same branch: medals, a Days in a Row / Total Days flip, many more tiers, one pop-up per read; spec in `specs/99-badge-window.md`; share card redesign is separate; apps need a new build)
 84. Anonymous daily read counter — in progress (built 2026-12-16, not yet pushed: every install, signed in or not, reports its credited reads to the countDailyRead function, and the ledger calendar's TOTD number counts everyone from then on; needs a `firebase deploy` and new app builds, privacy page updated)
 68. Global "impact" counter — ongoing (data collection live. The ledger Stats tab now shows a trial "Loved by the community" block: most read, favorited and added-to-list talk, top speaker, topic and scripture chapter with "seek out" versions comparing reading to library share, and total study days. All counted by distinct signed-in members and hidden below 5 people. No in-app display yet)
 
@@ -119,7 +121,7 @@ promise of what ships next. Grouped by status, most active first:
 
 ---
 
-**In progress:** 44, 68, 86, 87, 90, 91
+**In progress:** 44, 68, 86, 87, 90, 91, 98, 99
 **Open:** 5, 6, 13, 17, 21, 29, 38, 47, 52, 53, 64, 66, 83, 84, 88
 **Done:** 3, 4, 57, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 19, 20, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 45, 46, 48, 49, 51, 54, 55, 56, 58, 59, 60, 61, 62, 63, 65, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 85
 **Disregarded:** 1, 2, 26, 50
