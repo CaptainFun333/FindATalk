@@ -2891,6 +2891,83 @@
     margin:0 0 10px;
   }
 
+  /* ---------- Idea 97: My Talk of the Day ---------- */
+  /* The small "Talk of the Day | My Talks" pill under the Home card (and
+     inside the history calendar). Buttons are 26px tall to stay quiet
+     under the card; the ::before extends each one's tap area to 44px. */
+  .totd-view-toggle-row{ display:flex; justify-content:center; max-width:620px; margin:12px auto 0; }
+  .totd-view-toggle{
+    display:inline-flex; gap:2px; padding:2px;
+    border:1px solid var(--line); border-radius:999px;
+  }
+  .totd-view-toggle button{
+    position:relative;
+    height:26px; padding:0 12px;
+    font-family:'Inter',sans-serif; font-size:11.5px; font-weight:600; letter-spacing:.01em;
+    color:var(--ink-soft); background:none; border:none; border-radius:999px;
+    cursor:pointer; white-space:nowrap;
+    transition:background .15s, color .15s;
+  }
+  .totd-view-toggle button::before{ content:''; position:absolute; left:0; right:0; top:-9px; bottom:-9px; }
+  .totd-view-toggle button:hover{ color:var(--burgundy); }
+  .totd-view-toggle button[aria-pressed="true"]{ background:var(--burgundy); color:var(--paper-raised); }
+  .totd-view-toggle button:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:2px; }
+  .totd-cal-view-row{ margin:0 0 14px; }
+  .my-totd-summary{
+    display:flex; align-items:baseline; gap:8px;
+    max-width:620px; margin:-6px auto 12px;
+    font-family:'Inter',sans-serif; font-size:13px; color:var(--ink-soft);
+  }
+  .my-totd-summary[hidden]{ display:none; }
+  .my-totd-summary-text{ min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .my-totd-edit-link{
+    flex-shrink:0; background:none; border:none; padding:0; cursor:pointer;
+    font:inherit; font-weight:600; color:var(--burgundy); text-decoration:underline; text-underline-offset:2px;
+  }
+  .my-totd-edit-link:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:2px; }
+  /* Special-day note ("Easter Sunday: everyone reads the same talk today."). */
+  .my-totd-note{
+    display:table; max-width:620px; margin:-4px auto 12px;
+    font-family:'Inter',sans-serif; font-size:12.5px; line-height:1.4; color:var(--ink-soft);
+    background:var(--tint); border:1px solid var(--line); border-radius:999px; padding:5px 12px;
+  }
+  .my-totd-note[hidden]{ display:none; }
+  .totd-calendar-result-note{ margin:0 0 10px; }
+  .my-totd-setup-title{
+    font-family:'Lora',serif; font-weight:600; font-size:18px; line-height:1.3;
+    color:var(--ink); margin:0 0 6px;
+  }
+  .my-totd-setup-sub{
+    font-family:'Inter',sans-serif; font-size:14px; line-height:1.5; color:var(--ink-soft); margin:0;
+  }
+  .my-totd-setup-actions{ margin-top:16px; }
+  .my-totd-setup-hint{
+    font-family:'Inter',sans-serif; font-size:12.5px; color:var(--ink-soft); margin:8px 0 0;
+  }
+  /* The sheet: wider than a plain modal so the borrowed two-column filter
+     grid fits, and no bottom margin under the grid itself. */
+  /* Above Settings, which can open it ("My filters"). */
+  #myTotdModalOverlay{ z-index:210; }
+  .my-totd-modal{ max-width:560px; }
+  #myTotdFiltersSlot .filters{ margin-bottom:18px; }
+  .my-totd-intro{ margin-bottom:16px; }
+  .my-totd-unread-row{ margin-bottom:12px; }
+  .my-totd-count{
+    font-family:'Inter',sans-serif; font-size:13.5px; line-height:1.5; color:var(--ink-soft);
+    margin:0 0 4px; min-height:20px;
+  }
+  .my-totd-count.is-warning{ color:var(--burgundy); }
+  .my-totd-footer{
+    font-family:'Inter',sans-serif; font-size:12.5px; line-height:1.5; color:var(--ink-soft);
+    margin:14px 0 0;
+  }
+  .settings-row-title{
+    font-family:'Inter',sans-serif; font-size:14.5px; font-weight:600; color:var(--ink); margin:0 0 8px;
+  }
+  .my-totd-filters-row{ margin-top:14px; }
+  .my-totd-filters-row .settings-row-text{ min-width:0; }
+  .my-totd-filters-row .settings-row-text span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
   /* ---------- My Lists index page ---------- */
   .collections-new-row{
     display:flex; gap:8px;
@@ -3381,7 +3458,18 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
       </button>
     </div>
+    <!-- Idea 97 — My Talk of the Day: the saved filters in one line (with
+         Edit), and the note shown on a special day when everyone's Talk of
+         the Day stands in for it. Both filled by renderTalkOfTheDay(). -->
+    <p class="my-totd-summary" id="myTotdSummary" hidden><span class="my-totd-summary-text" id="myTotdSummaryText"></span><button type="button" class="my-totd-edit-link" id="myTotdEditLink">Edit</button></p>
+    <p class="my-totd-note" id="myTotdNote" hidden></p>
     <div class="list-items" id="totdItems"></div>
+    <div class="totd-view-toggle-row">
+      <div class="totd-view-toggle" id="totdViewToggle" role="group" aria-label="Which talk of the day">
+        <button type="button" data-totd-view="official" aria-pressed="true" aria-label="Talk of the Day">Talk of the Day</button>
+        <button type="button" data-totd-view="mine" aria-pressed="false" aria-label="My Talk of the Day">My Talks</button>
+      </div>
+    </div>
     <!-- Same max-width + centering as .list-items above, so the badge's
          left edge always lines up with the card's left edge, at every
          viewport width — not just centered on the page, which would
@@ -3983,6 +4071,13 @@
         <h3 id="totdCalendarModalTitle">Talk of the Day History</h3>
         <button type="button" class="modal-close" id="totdCalendarModalClose" aria-label="Close">&times;</button>
       </div>
+      <!-- Idea 97 — flips between the two histories; same pill as Home's. -->
+      <div class="totd-view-toggle-row totd-cal-view-row">
+        <div class="totd-view-toggle" id="totdCalViewToggle" role="group" aria-label="Which history">
+          <button type="button" data-totd-view="official" aria-pressed="true" aria-label="Talk of the Day History">Talk of the Day</button>
+          <button type="button" data-totd-view="mine" aria-pressed="false" aria-label="My Talks History">My Talks</button>
+        </div>
+      </div>
       <div class="totd-calendar-nav">
         <button type="button" class="totd-calendar-nav-btn" id="totdCalPrevBtn" aria-label="Previous month">&lsaquo;</button>
         <span class="totd-calendar-month-label" id="totdCalMonthLabel"></span>
@@ -3992,6 +4087,30 @@
       <p class="modal-copy totd-calendar-hint" id="totdCalHint">Pick any highlighted day to see that day's Talk of the Day.</p>
       <p class="totd-calendar-legend" id="totdCalLegend" hidden><span class="totd-calendar-day-conference" aria-hidden="true"></span>General Conference</p>
       <div id="totdCalResult"></div>
+    </div>
+  </div>
+
+  <!-- Idea 97 — "Edit My Talk of the Day". The filter grid itself is Home's
+       own (.filters), moved in here while this is open and handed back on
+       close — see openMyTotdSheet(). -->
+  <div class="modal-overlay" id="myTotdModalOverlay" hidden>
+    <div class="modal my-totd-modal" role="dialog" aria-modal="true" aria-labelledby="myTotdModalTitle">
+      <div class="modal-header">
+        <h3 id="myTotdModalTitle">My Talk of the Day</h3>
+        <button type="button" class="modal-close" id="myTotdModalClose" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-copy my-totd-intro">A new random talk every day, drawn only from talks that match these filters.</p>
+      <div id="myTotdFiltersSlot"></div>
+      <div class="settings-row my-totd-unread-row">
+        <div class="settings-row-text"><strong id="myTotdUnreadLabel">Prefer talks I haven't read</strong></div>
+        <label class="switch">
+          <input type="checkbox" id="myTotdPreferUnread" aria-labelledby="myTotdUnreadLabel" checked>
+          <span class="switch-track"></span>
+        </label>
+      </div>
+      <p class="my-totd-count" id="myTotdCount" aria-live="polite"></p>
+      <button type="button" class="btn btn-primary full-width" id="myTotdSaveBtn">Save</button>
+      <p class="my-totd-footer">General Conference weekend, Easter, Christmas and other special days still show everyone's Talk of the Day.</p>
     </div>
   </div>
 
@@ -4074,7 +4193,7 @@
            the DOM. -->
       <div class="modal-eyebrow" id="shareComposeEyebrow" hidden>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3.5" y="5" width="17" height="16" rx="2"/><path d="M3.5 9.5h17M8 3v4M16 3v4"/></svg>
-        Talk of the Day
+        <span id="shareComposeEyebrowText">Talk of the Day</span>
       </div>
       <div class="compose-preview">
         <img class="compose-preview-thumb" id="shareComposeThumb" alt="">
@@ -4156,6 +4275,27 @@
                revealSecret() and initSecretStar()); never shown by default. -->
           <button type="button" data-palette-choice="celestial" id="celestialPaletteChoice" aria-pressed="false" hidden><span class="palette-swatch" style="background:#4a3f8f"></span>Celestial</button>
         </div>
+      </div>
+
+      <!-- Idea 97 — My Talk of the Day. "Widget and Siri show" is app-only
+           (no widget on the website); see initMyTotdSettings(). -->
+      <div class="settings-section" id="totdSettingsSection">
+        <p class="settings-label">Talk of the Day</p>
+        <div id="widgetTotdChoiceBlock" hidden>
+          <p class="settings-row-title" id="widgetTotdChoiceLabel">Widget and Siri show</p>
+          <div class="segmented" role="group" aria-labelledby="widgetTotdChoiceLabel">
+            <button type="button" data-widget-totd="official" aria-pressed="true">Talk of the Day</button>
+            <button type="button" data-widget-totd="mine" aria-pressed="false">My Talk of the Day</button>
+          </div>
+          <p class="settings-sub">Home always lets you switch between the two.</p>
+        </div>
+        <button type="button" class="notif-nav-row my-totd-filters-row" id="myTotdFiltersRow">
+          <span class="settings-row-text">
+            <strong>My filters</strong>
+            <span id="myTotdFiltersRowSummary">Not set up</span>
+          </span>
+          <span class="notif-nav-chevron" aria-hidden="true">&rsaquo;</span>
+        </button>
       </div>
 
       <div class="settings-section" id="reminderSettingsSection" hidden>
@@ -7383,6 +7523,10 @@ let onIncrementGlobalReadCounter = null;
 // as the ones above). Null until initApp() registers it, in which case
 // that read simply isn't reported as a Talk of the Day read.
 let onTalkForDate = null;
+// Idea 97 — same slot pattern: a read changing can change upcoming My Talk
+// of the Day picks ("Prefer talks I haven't read"), and the code that
+// re-mirrors them to the widgets lives inside initApp().
+let onReadsChangedForMyTotd = null;
 /* Real-device testing found the read/streak credit still wasn't firing
    even after the App.resume fix (see onForeground()'s own comment) — kept
    as in-memory-only variables, `pendingReadTalk`/`pendingReadDepartedAt`
@@ -7497,6 +7641,7 @@ function saveRead(){
   try { localStorage.setItem(MANUAL_READS_KEY, JSON.stringify(manualReads)); }
   catch(err){ /* storage full/unavailable — not fatal, just skip persisting */ }
   if (onLocalDataChanged) onLocalDataChanged(); // idea 61 (Stage 2)
+  if (onReadsChangedForMyTotd) onReadsChangedForMyTotd(); // idea 97
 }
 function saveVisitCounts(){
   try { localStorage.setItem(VISIT_COUNTS_KEY, JSON.stringify(visitCounts)); }
@@ -10559,16 +10704,18 @@ function resetListPaging(){
    General Conference, as before) and what that does to the menus beside it:
    'conf' keeps today's Conference/Session menus; anything else switches
    them to Year/Month. */
-function activeSources(){ return filterState.source.length ? filterState.source : ['gc']; }
-function sourceMode(){
-  const a = activeSources();
+// `state` defaults to Home's filterState; idea 97's My Talk of the Day
+// passes its own saved filters so its pool matches exactly as Home would.
+function activeSources(state = filterState){ return state.source && state.source.length ? state.source : ['gc']; }
+function sourceMode(state = filterState){
+  const a = activeSources(state);
   return a.length === 1 && a[0] === 'gc' ? 'conf' : 'other';
 }
-const filterYearValue = t=> sourceMode() === 'conf' ? confKey(t) : String(t[2]);
-function matchesDim(t, dim, values){
-  if (dim==='source') return activeSources().includes(talkSource(t));
+const filterYearValue = (t, state = filterState)=> sourceMode(state) === 'conf' ? confKey(t) : String(t[2]);
+function matchesDim(t, dim, values, state = filterState){
+  if (dim==='source') return activeSources(state).includes(talkSource(t));
   if (!values.length) return true;
-  if (dim==='year') return values.includes(filterYearValue(t));
+  if (dim==='year') return values.includes(filterYearValue(t, state));
   if (dim==='speaker') return values.includes(t[1]);
   if (dim==='topic') return talkTopics(t).some(tp=>values.includes(tp));
   if (dim==='role') return values.includes(talkRole(t));
@@ -11163,6 +11310,7 @@ function refreshCount(){
   lastPoolCount = pool.length;
   resetBtn.disabled = !Object.keys(DIM_CONFIG).some(dim=>filterState[dim].length) && !filterState.query.trim() && !filterState.citeQuery.trim() && !filterState.readStatus.length;
   refreshQueryAliasHint();
+  myTotdFiltersRefreshed(); // idea 97 — the My Talk of the Day sheet borrows these filters while open
 }
 onNeedRefreshCount = refreshCount; // registers with checkPendingRead() — see that top-level slot's own comment
 // Idea 25: shows/hides the "Also showing talks about X" note under the
@@ -12260,20 +12408,53 @@ function renderTalkOfTheDay(){
   // Idea 87 — on a General Conference day the card stands in for the Talk
   // of the Day: talkOfTheDay() returns null, so nothing is drawn below and
   // nothing is written to totdHistory.
-  const conference = isConferenceDay(new Date());
-  document.getElementById('totdEyebrow').textContent = conference ? 'General Conference' : 'Talk of the Day';
-  if (conference) totdItemsEl.appendChild(buildConferenceCard());
+  const now = new Date();
+  const conference = isConferenceDay(now);
   const pick = talkOfTheDay();
   if (pick){
-    totdItemsEl.appendChild(buildListItemRow(pick, {shareContext: 'totd'}));
     // Append-only: only ever write today's entry once, the first time
     // it's actually shown — never overwrite an already-recorded day.
+    // Recorded whichever side of the idea-97 toggle is showing, so the
+    // Talk of the Day calendar stays complete either way.
     const todayKey = localDateSeed();
     if (!(todayKey in totdHistory)){
       totdHistory[todayKey] = talkKey(pick);
       saveTotdHistory();
     }
   }
+  // Idea 97 — "Talk of the Day | My Talks". Today's My pick is decided
+  // (and recorded) even while the toggle shows everyone's talk, since the
+  // widget may be showing it.
+  fillMyTotdHistoryFromMap();
+  const myPick = myTodayPick(now);
+  const mine = totdView === 'mine';
+  const shared = mine ? sharedTotdDay(now) : null;
+  syncTotdViewToggles();
+  const eyebrowEl = document.getElementById('totdEyebrow');
+  const summaryEl = document.getElementById('myTotdSummary');
+  const noteEl = document.getElementById('myTotdNote');
+  summaryEl.hidden = true;
+  noteEl.hidden = true;
+  if (!mine || shared){
+    eyebrowEl.textContent = conference ? 'General Conference' : 'Talk of the Day';
+    if (shared){
+      noteEl.textContent = sharedDayNote(shared);
+      noteEl.hidden = false;
+    }
+    if (conference) totdItemsEl.appendChild(buildConferenceCard());
+    if (pick) totdItemsEl.appendChild(buildListItemRow(pick, {shareContext: 'totd'}));
+  } else {
+    eyebrowEl.textContent = 'My Talk of the Day';
+    if (!myTotd){
+      totdItemsEl.appendChild(buildMyTotdSetupCard());
+    } else {
+      document.getElementById('myTotdSummaryText').textContent = myTotdSummary(myTotd.filters);
+      summaryEl.hidden = false;
+      if (myPick) totdItemsEl.appendChild(buildListItemRow(myPick, {shareContext: 'mytotd'}));
+      else totdItemsEl.appendChild(buildMyTotdEmptyCard());
+    }
+  }
+  document.getElementById('totdCalendarBtn').setAttribute('aria-label', mine ? 'See previous days of My Talks' : 'See previous days');
   // The home-screen widget computes its own pick independently (it has
   // no way to see this render), so nothing above actually tells it to
   // redraw. Without this, the widget only catches up via its own
@@ -12283,7 +12464,9 @@ function renderTalkOfTheDay(){
   // yesterday's talk on the widget. Fired every time this runs (cold
   // start AND the day-rollover path in watchForDayRollover() below), not
   // just when the streak changes.
-  refreshNativeWidget();
+  // Idea 97 — the My Talk of the Day map is re-mirrored first (it rolls
+  // forward a day at each rollover), then the widget is told to redraw.
+  mirrorMyTotdToNative().then(refreshNativeWidget, refreshNativeWidget);
 }
 /* Idea 87 — the General Conference card (see isConferenceDay()). Two
    states only: the question, or the "Yes" confirmation. "No" isn't a
@@ -12330,6 +12513,491 @@ function buildConferenceCard(){
   actions.append(yesBtn, noBtn);
   card.appendChild(actions);
   return card;
+}
+
+/* ================= Idea 97 — My Talk of the Day ("My Talks") =================
+   Everyone's Talk of the Day (talkForDate(), the published totdSchedule,
+   functions/totd.js, the ledger and the daily read counter) is untouched.
+   Alongside it, a person can save a snapshot of the Home filters and get
+   a new random talk every day drawn only from talks matching them. Full
+   spec: specs/97-my-talk-of-the-day.md.
+   Storage:
+   - MY_TOTD_KEY: the saved setup {filters, preferUnread, startedAt,
+     updatedAt}. Synced through exportBackupData()/mergeBackupData(), last
+     write wins by updatedAt, so every signed-in device draws the same talk.
+   - MY_TOTD_HISTORY_KEY: date -> talkKey, append-only like totdHistory
+     (per device, not in the backup). Only today's entry is ever rewritten,
+     and only when the filters change (MY_TOTD_TODAY_KEY remembers which
+     filters today's pick was decided under).
+   - MY_TOTD_MAP_KEY: the last 30-day map mirrored to the widgets, kept so
+     the calendar can show what the widget showed on days the app wasn't
+     opened.
+   - TOTD_VIEW_KEY / WIDGET_TOTD_KEY: the Home toggle and the "Widget and
+     Siri show" choice, per device. */
+const MY_TOTD_KEY = 'findATalkMyTotd';
+const MY_TOTD_HISTORY_KEY = 'findATalkMyTotdHistory';
+const MY_TOTD_TODAY_KEY = 'findATalkMyTotdToday';
+const MY_TOTD_MAP_KEY = 'findATalkMyTotdMap';
+const TOTD_VIEW_KEY = 'findATalkTotdView';
+const WIDGET_TOTD_KEY = 'findATalkWidgetTotd';
+// Native key the widgets read (Preferences on Android, App Group on iOS).
+const MY_TOTD_NATIVE_KEY = 'findATalkMyTotd';
+const MY_TOTD_DIMS = ['source', 'topic', 'role', 'speaker', 'year', 'session'];
+const MY_TOTD_MAP_DAYS = 30;
+
+function readStoredJson(key, fallback){
+  try {
+    const raw = localStorage.getItem(key);
+    const v = raw ? JSON.parse(raw) : null;
+    return (v && typeof v === 'object') ? v : fallback;
+  } catch(err){ return fallback; }
+}
+function writeStoredJson(key, value){
+  try { localStorage.setItem(key, JSON.stringify(value)); }
+  catch(err){ /* storage full/unavailable — not fatal */ }
+}
+// Accepts a stored or synced setup and returns a clean one, or null.
+function normalizeMyTotd(raw){
+  if (!raw || typeof raw !== 'object' || !raw.filters || typeof raw.filters !== 'object') return null;
+  const filters = {};
+  MY_TOTD_DIMS.forEach(dim=>{
+    const v = raw.filters[dim];
+    filters[dim] = Array.isArray(v) ? v.filter(x=> typeof x === 'string') : [];
+  });
+  return {
+    filters,
+    preferUnread: raw.preferUnread !== false,
+    startedAt: typeof raw.startedAt === 'string' ? raw.startedAt : localDateSeed(),
+    updatedAt: typeof raw.updatedAt === 'number' ? raw.updatedAt : 0
+  };
+}
+let myTotd = normalizeMyTotd(readStoredJson(MY_TOTD_KEY, null));
+let myTotdHistory = readStoredJson(MY_TOTD_HISTORY_KEY, {});
+let myTotdToday = readStoredJson(MY_TOTD_TODAY_KEY, null);
+let myTotdMap = readStoredJson(MY_TOTD_MAP_KEY, {sig: '', days: {}});
+let totdView = (()=>{ try { return localStorage.getItem(TOTD_VIEW_KEY) === 'mine' ? 'mine' : 'official'; } catch(err){ return 'official'; } })();
+let widgetTotdChoice = (()=>{ try { return localStorage.getItem(WIDGET_TOTD_KEY) === 'mine' ? 'mine' : 'official'; } catch(err){ return 'official'; } })();
+function saveMyTotd(){
+  try {
+    if (myTotd) localStorage.setItem(MY_TOTD_KEY, JSON.stringify(myTotd));
+    else localStorage.removeItem(MY_TOTD_KEY);
+  } catch(err){ /* not fatal */ }
+  if (onLocalDataChanged) onLocalDataChanged(); // synced (idea 61)
+}
+
+/* Filter signature: the same filters always give the same string, whatever
+   order the boxes were ticked in. The shuffle seed uses the filters alone
+   (so two people with the same filters walk the same order on every
+   device); "decided under" also includes Prefer-unread, since changing it
+   re-decides today too. */
+function myTotdFilterSig(settings){
+  return MY_TOTD_DIMS.map(dim=> dim + ':' + settings.filters[dim].slice().sort().join(',')).join('|');
+}
+function myTotdDecisionSig(settings){
+  return myTotdFilterSig(settings) + '|u' + (settings.preferUnread ? 1 : 0);
+}
+// FNV-1a, 32-bit — just mixes the signature into a seed.
+function hashString32(s){
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++){
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h >>> 0;
+}
+// Every talk Home's filters would show for these saved filters (minus the
+// search boxes and Read status, which aren't part of the setup), sorted by
+// talkKey() like sortedTalks() so the order is stable across data updates.
+function myTotdPool(settings){
+  const f = settings.filters;
+  return ALL_TALKS
+    .filter(t=> MY_TOTD_DIMS.every(dim=> matchesDim(t, dim, f[dim], f)))
+    .sort((a, b)=>{ const ka = talkKey(a), kb = talkKey(b); return ka < kb ? -1 : ka > kb ? 1 : 0; });
+}
+/* Sibling of cyclePick() — the same no-repeat cycles, but the shuffle seed
+   also mixes in the filter signature's hash, so different filters walk
+   different orders. cyclePick() itself is left alone (everyone's Talk of
+   the Day, the widgets' ports and functions/totd.js all depend on it). */
+function myCyclePick(sorted, dayNumber, sigHash){
+  const cycleLength = sorted.length;
+  const cycleNumber = Math.floor(dayNumber / cycleLength);
+  const positionInCycle = dayNumber % cycleLength;
+  const order = seededShuffledIndices(cycleLength, splitmix32((cycleNumber ^ sigHash) >>> 0));
+  return sorted[order[positionInCycle]];
+}
+/* The algorithm's pick for one date (no history involved). With "Prefer
+   talks I haven't read" on, a cycle pick that's already read is swapped for
+   one of the unread talks in the pool, seeded by day + filters. That swap
+   sits outside the no-repeat cycle, so an unread talk can occasionally come
+   up on two nearby days (or be skipped later by the cycle) — an accepted
+   trade-off for a small, simple rule. With every talk read, the preference
+   is ignored. */
+function myPickForDate(d, settings, pool){
+  if (!pool.length) return null;
+  const sigHash = hashString32(myTotdFilterSig(settings));
+  const day = localDayNumber(d);
+  let pick = myCyclePick(pool, day, sigHash);
+  if (settings.preferUnread && isRead(pick)){
+    const unread = pool.filter(t=> !isRead(t));
+    if (unread.length) pick = unread[splitmix32((day ^ sigHash ^ 0x6d790a97) >>> 0) % unread.length];
+  }
+  return pick;
+}
+
+/* Special days, when My Talks shows everyone's Talk of the Day instead:
+   General Conference days (the conference card), the December Christmas
+   season, and any CURATED_HOLIDAYS day that actually has a pick. Returns
+   {kind, label} or null. Leaving these days out of the widget map is all
+   the widgets need — they fall back to everyone's talk on their own. */
+const MY_TOTD_HOLIDAY_LABELS = {
+  'new-years-day': "New Year's Day", 'valentines-day': "Valentine's Day",
+  'relief-society-anniversary': 'Relief Society anniversary', 'easter': 'Easter Sunday',
+  'restoration-day': 'Restoration anniversary', 'mothers-day': "Mother's Day",
+  'aaronic-priesthood-restoration': 'Priesthood restoration anniversary', 'fathers-day': "Father's Day",
+  'independence-day': 'Independence Day', 'pioneer-day': 'Pioneer Day',
+  'thanksgiving': 'Thanksgiving', 'christmas': 'Christmas Day'
+};
+function sharedTotdDay(d){
+  if (isConferenceDay(d)) return {kind: 'conference', label: 'General Conference'};
+  if (christmasSeasonPick(d)) return {kind: 'christmas', label: d.getDate() === 25 ? 'Christmas Day' : 'Christmas season'};
+  for (const holiday of CURATED_HOLIDAYS){
+    if (holiday.matches(d)){
+      if (curatedHolidayPick(holiday, totdPool(d), d.getFullYear())) return {kind: 'holiday', label: MY_TOTD_HOLIDAY_LABELS[holiday.name] || 'A special day'};
+      break;
+    }
+  }
+  return null;
+}
+function isSharedTotdDay(d){ return !!sharedTotdDay(d); }
+function sharedDayNote(info){
+  return info.kind === 'conference'
+    ? 'General Conference weekend: everyone shares the conference today.'
+    : `${info.label}: everyone reads the same talk today.`;
+}
+
+/* Today's My talk: decided the first time it's needed and recorded, so it
+   stays the same all day even as reads change. Changing the filters (or
+   Prefer-unread) re-decides today only. When the widget map was built
+   under the same filters, today's entry from it wins, so the app agrees
+   with what the widget has been showing since midnight. Null when not set
+   up, on a special day, or when nothing matches. */
+function myTodayPick(now = new Date()){
+  if (!myTotd || isSharedTotdDay(now)) return null;
+  const today = localDateSeed(now);
+  const sig = myTotdDecisionSig(myTotd);
+  const recorded = myTotdHistory[today];
+  if (recorded && myTotdToday && myTotdToday.date === today && myTotdToday.sig === sig && TALKS_BY_KEY[recorded]){
+    return TALKS_BY_KEY[recorded];
+  }
+  let pick = null;
+  if (myTotdMap && myTotdMap.sig === sig && myTotdMap.days && TALKS_BY_KEY[myTotdMap.days[today]]){
+    pick = TALKS_BY_KEY[myTotdMap.days[today]];
+  }
+  if (!pick) pick = myPickForDate(now, myTotd, myTotdPool(myTotd));
+  if (!pick) return null;
+  myTotdHistory[today] = talkKey(pick);
+  writeStoredJson(MY_TOTD_HISTORY_KEY, myTotdHistory);
+  myTotdToday = {date: today, sig};
+  writeStoredJson(MY_TOTD_TODAY_KEY, myTotdToday);
+  return pick;
+}
+/* Days the app wasn't opened: the widget showed the precomputed map's
+   talk, so that's what My history records for them. Never overwrites a
+   recorded day, never reaches before the setup date, never today or later. */
+function fillMyTotdHistoryFromMap(){
+  if (!myTotd || !myTotdMap || !myTotdMap.days) return;
+  const today = localDateSeed();
+  let changed = false;
+  Object.keys(myTotdMap.days).forEach(day=>{
+    if (day >= today || day < myTotd.startedAt || day in myTotdHistory) return;
+    if (!TALKS_BY_KEY[myTotdMap.days[day]]) return;
+    myTotdHistory[day] = myTotdMap.days[day];
+    changed = true;
+  });
+  if (changed) writeStoredJson(MY_TOTD_HISTORY_KEY, myTotdHistory);
+}
+
+/* The next MY_TOTD_MAP_DAYS days of My picks, worked out here so the
+   widgets and Siri never re-implement the algorithm (spec decision 5):
+   {mode: 'mine'|'official', days: {'yyyy-mm-dd': [talkKey, title, speaker]}}.
+   Special days are left out, so the widgets show everyone's talk (or the
+   conference card) on them with no new native rules; past the map's end
+   they fall back the same way. A copy is kept locally for the calendar.
+   Its own native key, so it can change often without re-sending the talk
+   list (mirrorTalksToNative()); older builds simply ignore it. */
+let lastMyTotdMirrorJson = null;
+async function mirrorMyTotdToNative(){
+  const nativeDays = {};
+  if (myTotd){
+    fillMyTotdHistoryFromMap(); // before the old map's past days drop out
+    const now = new Date();
+    const pool = myTotdPool(myTotd);
+    const localDays = {};
+    for (let i = 0; i < MY_TOTD_MAP_DAYS; i++){
+      const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
+      if (isSharedTotdDay(d)) continue;
+      const t = i === 0 ? myTodayPick(now) : myPickForDate(d, myTotd, pool);
+      if (!t) continue;
+      const k = localDateSeed(d);
+      localDays[k] = talkKey(t);
+      nativeDays[k] = [talkKey(t), t[0], t[1]];
+    }
+    myTotdMap = {sig: myTotdDecisionSig(myTotd), days: localDays};
+    writeStoredJson(MY_TOTD_MAP_KEY, myTotdMap);
+  }
+  const cap = window.Capacitor;
+  if (!cap || !cap.isNativePlatform || !cap.isNativePlatform()) return;
+  const mode = widgetTotdChoice === 'mine' && myTotd ? 'mine' : 'official';
+  const json = JSON.stringify({mode, days: nativeDays});
+  if (json === lastMyTotdMirrorJson) return;
+  const platform = cap.getPlatform ? cap.getPlatform() : '';
+  try {
+    if (platform === 'android' && cap.Plugins && cap.Plugins.Preferences){
+      await cap.Plugins.Preferences.set({key: MY_TOTD_NATIVE_KEY, value: json});
+    } else if (platform === 'ios' && cap.Plugins && cap.Plugins.StreakBridge && cap.Plugins.StreakBridge.setMyTotd){
+      await cap.Plugins.StreakBridge.setMyTotd({json});
+    } else {
+      return; // older build without the method — the widget keeps everyone's talk
+    }
+    lastMyTotdMirrorJson = json;
+  } catch(err){ /* widget keeps its last copy — not fatal */ }
+}
+// A read can change upcoming picks when Prefer-unread is on. Debounced:
+// one talk being opened can save reads several times in a row.
+let myTotdReadMirrorTimer = null;
+onReadsChangedForMyTotd = ()=>{
+  if (!myTotd || !myTotd.preferUnread) return;
+  clearTimeout(myTotdReadMirrorTimer);
+  myTotdReadMirrorTimer = setTimeout(()=>{ mirrorMyTotdToNative().then(refreshNativeWidget, ()=>{}); }, 600);
+};
+
+/* One line naming the saved filters, e.g. "Seventy · Apr 1990 – Oct 2010 · Faith".
+   Long lists collapse to counts; the Home line truncates with an ellipsis. */
+function myTotdSummary(filters){
+  const parts = [];
+  const src = filters.source.filter(v=> v !== 'gc' || filters.source.length > 1);
+  if (src.length === 1) parts.push(DIM_CONFIG.source.labelFor(src[0]));
+  else if (src.length > 1) parts.push(`${filters.source.length} sources`);
+  const roleLabel = v=> (ROLE_LABELS[v] || v).replace(/^Member of the /, '');
+  if (filters.role.length === 1) parts.push(roleLabel(filters.role[0]));
+  else if (filters.role.length > 1) parts.push(`${filters.role.length} callings`);
+  const conf = sourceMode(filters) === 'conf';
+  const yearLabel = v=>{ if (!v.includes('-')) return v; const [y, m] = v.split('-'); return `${monthAbbrev(m)} ${y}`; };
+  if (filters.year.length === 1) parts.push(yearLabel(filters.year[0]));
+  else if (filters.year.length > 1){
+    const sorted = filters.year.slice().sort();
+    const isRun = conf && (()=>{ const idx = sorted.map(v=> allConfs.indexOf(v)).sort((a,b)=> a-b); return idx[0] >= 0 && idx.every((v, i)=> i === 0 || v === idx[i-1] + 1); })();
+    parts.push(isRun ? `${yearLabel(sorted[0])} – ${yearLabel(sorted[sorted.length-1])}` : `${filters.year.length} ${conf ? 'conferences' : 'years'}`);
+  }
+  if (filters.session.length === 1) parts.push(DIM_CONFIG.session.labelFor(filters.session[0]) || filters.session[0]);
+  else if (filters.session.length > 1) parts.push(`${filters.session.length} sessions`);
+  if (filters.topic.length === 1) parts.push(TOPIC_LABELS[filters.topic[0]] || filters.topic[0]);
+  else if (filters.topic.length > 1) parts.push(`${filters.topic.length} topics`);
+  if (filters.speaker.length === 1) parts.push(speakerDisplayName(filters.speaker[0]));
+  else if (filters.speaker.length > 1) parts.push(`${filters.speaker.length} speakers`);
+  return parts.length ? parts.join(' · ') : 'All General Conference talks';
+}
+
+function buildMyTotdSetupCard(){
+  const card = document.createElement('div');
+  card.className = 'list-item my-totd-setup-card';
+  const title = document.createElement('p');
+  title.className = 'my-totd-setup-title';
+  title.textContent = 'Make it yours';
+  const sub = document.createElement('p');
+  sub.className = 'my-totd-setup-sub';
+  sub.textContent = "Pick the years, callings or topics you want. You'll get a new random talk from just those each day.";
+  const actions = document.createElement('div');
+  actions.className = 'my-totd-setup-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-primary';
+  btn.textContent = 'Choose my filters';
+  btn.addEventListener('click', ()=> openMyTotdSheet());
+  const hint = document.createElement('p');
+  hint.className = 'my-totd-setup-hint';
+  hint.textContent = 'Starts with the filters you have set on Home now.';
+  actions.append(btn, hint);
+  card.append(title, sub, actions);
+  return card;
+}
+// Saved filters that match nothing (possible after a data update).
+function buildMyTotdEmptyCard(){
+  const card = document.createElement('div');
+  card.className = 'list-item';
+  const sub = document.createElement('p');
+  sub.className = 'my-totd-setup-sub';
+  sub.textContent = 'No talks match your filters right now. Try widening one.';
+  const actions = document.createElement('div');
+  actions.className = 'my-totd-setup-actions';
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'btn btn-ghost';
+  btn.textContent = 'Edit my filters';
+  btn.addEventListener('click', ()=> openMyTotdSheet());
+  actions.appendChild(btn);
+  card.append(sub, actions);
+  return card;
+}
+
+/* ---- The two small toggles (Home, and inside the history calendar) ---- */
+function setTotdView(view){
+  totdView = view === 'mine' ? 'mine' : 'official';
+  try { localStorage.setItem(TOTD_VIEW_KEY, totdView); } catch(err){ /* not fatal */ }
+  renderTalkOfTheDay();
+}
+function syncTotdViewToggles(){
+  document.querySelectorAll('#totdViewToggle [data-totd-view]').forEach(btn=>{
+    btn.setAttribute('aria-pressed', String(btn.dataset.totdView === totdView));
+  });
+}
+document.querySelectorAll('#totdViewToggle [data-totd-view]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{ if (btn.dataset.totdView !== totdView) setTotdView(btn.dataset.totdView); });
+});
+document.getElementById('myTotdEditLink').addEventListener('click', ()=> openMyTotdSheet());
+// Native widget tap / deep link (see TalkOfDayWidget.swift and
+// MainActivity.java): open Home on My Talks.
+window.showMyTalkOfTheDay = function(){
+  if (window.goToHomeScreen) window.goToHomeScreen();
+  if (totdView !== 'mine') setTotdView('mine');
+};
+
+/* ---- The sheet ----
+   Uses Home's own filter grid (.filters — DIM_CONFIG, cascading options,
+   the conference range picker, the Source rules), moved into the sheet
+   while it's open. Home's filter values are set aside and the draft is put
+   in filterState, with Home's search boxes and Read status cleared so the
+   menus count exactly what My Talks will draw from. Closing (saved or
+   not) moves the grid back and restores Home exactly as it was. */
+let myTotdSheetHome = null; // Home's set-aside filter state while the sheet is open
+const myTotdOverlay = document.getElementById('myTotdModalOverlay');
+const myTotdPreferUnreadEl = document.getElementById('myTotdPreferUnread');
+const myTotdCountEl = document.getElementById('myTotdCount');
+const myTotdSaveBtn = document.getElementById('myTotdSaveBtn');
+function sourceKeyFor(state){ return activeSources(state).slice().sort().join(','); }
+function openMyTotdSheet(){
+  if (!myTotdOverlay.hidden) return;
+  closeAllPanels();
+  const grid = document.querySelector('.narrow-box-body .filters');
+  if (!grid) return;
+  myTotdSheetHome = {
+    dims: Object.fromEntries(MY_TOTD_DIMS.map(dim=> [dim, filterState[dim].slice()])),
+    query: filterState.query, citeQuery: filterState.citeQuery, readStatus: filterState.readStatus.slice(),
+    grid, gridParent: grid.parentNode, gridNext: grid.nextSibling
+  };
+  // Editing an existing setup starts from it; a first setup starts from
+  // whatever Home is set to right now (spec decision 1).
+  const start = myTotd ? myTotd.filters : myTotdSheetHome.dims;
+  MY_TOTD_DIMS.forEach(dim=>{ filterState[dim] = start[dim].slice(); });
+  filterState.query = ''; filterState.citeQuery = ''; filterState.readStatus = [];
+  lastSourceKey = sourceKeyFor(filterState); // a source change in the draft isn't a change Home's Year/Session should react to
+  myTotdPreferUnreadEl.checked = myTotd ? myTotd.preferUnread : true;
+  document.getElementById('myTotdFiltersSlot').appendChild(grid);
+  myTotdOverlay.hidden = false;
+  refreshCount(); // re-renders the menus for the draft and, through myTotdFiltersRefreshed(), the count
+}
+function closeMyTotdSheet(){
+  if (myTotdOverlay.hidden) return;
+  closeAllPanels();
+  myTotdOverlay.hidden = true;
+  const home = myTotdSheetHome;
+  myTotdSheetHome = null;
+  if (!home) return;
+  home.gridParent.insertBefore(home.grid, home.gridNext);
+  MY_TOTD_DIMS.forEach(dim=>{ filterState[dim] = home.dims[dim]; });
+  filterState.query = home.query; filterState.citeQuery = home.citeQuery; filterState.readStatus = home.readStatus;
+  lastSourceKey = sourceKeyFor(filterState);
+  refreshCount();
+}
+function myTotdDraft(){
+  return {filters: Object.fromEntries(MY_TOTD_DIMS.map(dim=> [dim, filterState[dim].slice()])), preferUnread: myTotdPreferUnreadEl.checked};
+}
+// Called at the end of every refreshCount(); only does anything while the
+// sheet is open. A function declaration (hoisted) that checks the DOM, so
+// refreshCount()'s early calls, before this section has run, are safe.
+function myTotdFiltersRefreshed(){
+  const overlay = document.getElementById('myTotdModalOverlay');
+  if (!overlay || overlay.hidden) return;
+  renderMyTotdSheetCount();
+}
+function renderMyTotdSheetCount(){
+  const n = myTotdPool(myTotdDraft()).length;
+  myTotdSaveBtn.disabled = n === 0;
+  myTotdCountEl.classList.toggle('is-warning', n > 0 && n < 7);
+  if (n === 0){
+    myTotdCountEl.textContent = 'No talks match these filters. Try widening one.';
+  } else if (n < 7){
+    myTotdCountEl.textContent = n === 1
+      ? "Only 1 talk matches, so it will come up every day. Try widening a filter."
+      : `Only ${n} talks match, so they'll come up often. Try widening a filter.`;
+  } else {
+    const weeks = Math.round(n / 7);
+    const span = n < 60 ? `about ${weeks} week${weeks === 1 ? '' : 's'}`
+      : n < 730 ? `about ${Math.round(n / 30.4)} months`
+      : `about ${Math.round(n / 365)} years`;
+    myTotdCountEl.textContent = `${n.toLocaleString()} talks match. That's ${span} before any repeat.`;
+  }
+}
+myTotdPreferUnreadEl.addEventListener('change', renderMyTotdSheetCount);
+myTotdSaveBtn.addEventListener('click', ()=>{
+  const draft = myTotdDraft();
+  if (!myTotdPool(draft).length) return;
+  myTotd = {
+    filters: draft.filters,
+    preferUnread: draft.preferUnread,
+    startedAt: myTotd ? myTotd.startedAt : localDateSeed(),
+    updatedAt: Date.now()
+  };
+  saveMyTotd();
+  closeMyTotdSheet();
+  totdView = 'mine'; // saving switches Home to My Talks
+  try { localStorage.setItem(TOTD_VIEW_KEY, totdView); } catch(err){ /* not fatal */ }
+  renderTalkOfTheDay(); // re-decides today if the filters changed, and re-mirrors
+  renderMyTotdSettings();
+});
+document.getElementById('myTotdModalClose').addEventListener('click', closeMyTotdSheet);
+myTotdOverlay.addEventListener('click', (e)=>{ if (e.target === myTotdOverlay) closeMyTotdSheet(); });
+// Capture phase, so this sees an open filter menu before the menu's own
+// Escape handler closes it: that Escape closes only the menu.
+document.addEventListener('keydown', (e)=>{
+  if (e.key === 'Escape' && !myTotdOverlay.hidden && !openDim) closeMyTotdSheet();
+}, true);
+
+/* ---- Settings: "Widget and Siri show" + "My filters" ---- */
+function renderMyTotdSettings(){
+  const native = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform());
+  document.getElementById('widgetTotdChoiceBlock').hidden = !native;
+  document.querySelectorAll('[data-widget-totd]').forEach(btn=>{
+    btn.setAttribute('aria-pressed', String(btn.dataset.widgetTotd === widgetTotdChoice));
+  });
+  document.getElementById('myTotdFiltersRowSummary').textContent = myTotd ? myTotdSummary(myTotd.filters) : 'Not set up';
+}
+function setWidgetTotdChoice(choice){
+  widgetTotdChoice = choice === 'mine' ? 'mine' : 'official';
+  try { localStorage.setItem(WIDGET_TOTD_KEY, widgetTotdChoice); } catch(err){ /* not fatal */ }
+  renderMyTotdSettings();
+  mirrorMyTotdToNative().then(refreshNativeWidget, ()=>{});
+}
+document.querySelectorAll('[data-widget-totd]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    setWidgetTotdChoice(btn.dataset.widgetTotd);
+    // Choosing My before it's set up opens the sheet (spec).
+    if (widgetTotdChoice === 'mine' && !myTotd) openMyTotdSheet();
+  });
+});
+document.getElementById('myTotdFiltersRow').addEventListener('click', ()=> openMyTotdSheet());
+renderMyTotdSettings();
+
+/* ---- Sync (idea 61): the setup rides in the backup, last write wins ---- */
+function mergeMyTotdData(incoming){
+  const theirs = normalizeMyTotd(incoming);
+  if (!theirs) return false;
+  if (myTotd && myTotd.updatedAt >= theirs.updatedAt) return false;
+  // Keep the earlier start date, so this device's calendar isn't cut short.
+  if (myTotd && myTotd.startedAt < theirs.startedAt) theirs.startedAt = myTotd.startedAt;
+  myTotd = theirs;
+  try { localStorage.setItem(MY_TOTD_KEY, JSON.stringify(myTotd)); } catch(err){ /* not fatal */ }
+  return true;
 }
 /* Backgrounding the native app doesn't reload the WebView — Android (and
    iOS) just suspend it, so whatever was on screen at last launch stays
@@ -13880,10 +14548,9 @@ function drawCardMasthead(ctx, W, palette, topY){
 // already drawn for #totdCalendarBtn's own SVG (a rect + three short
 // lines), redrawn directly on canvas rather than rasterizing the SVG.
 // Same short-date format already used elsewhere for badge-earned dates.
-function drawTotdTag(ctx, W, palette, topY){
+function drawTotdTag(ctx, W, palette, topY, label = 'TALK OF THE DAY'){
   const s = SHARE_CARD_SCALE;
   const iconSize = 12*s;
-  const label = 'TALK OF THE DAY';
   ctx.textAlign = 'left';
   ctx.font = `700 ${10*s}px Inter, sans-serif`;
   const labelWidth = ctx.measureText(label).width;
@@ -13927,6 +14594,7 @@ function drawCardFooterUrl(ctx, W, H, palette){
 async function buildTalkShareCardBlob(pick, opts){
   await ensureShareFontsReady();
   const isTotd = !!(opts && opts.totd);
+  const isMine = !!(opts && opts.mine); // idea 97 — My Talk of the Day
   const s = SHARE_CARD_SCALE;
   const W = SHARE_CARD_PX, H = SHARE_CARD_PX;
   const canvas = document.createElement('canvas');
@@ -13939,7 +14607,7 @@ async function buildTalkShareCardBlob(pick, opts){
 
   const padTop = 26*s, padSide = 28*s, padBottom = 22*s;
   let y = drawCardMasthead(ctx, W, palette, padTop);
-  if (isTotd) y = drawTotdTag(ctx, W, palette, y);
+  if (isTotd) y = drawTotdTag(ctx, W, palette, y, isMine ? 'MY TALK OF THE DAY' : 'TALK OF THE DAY');
 
   const contentWidth = W - padSide*2;
   const [title, speaker] = pick;
@@ -14239,9 +14907,10 @@ const shareComposeTextarea = document.getElementById('shareComposeTextarea');
 const shareComposeLinkText = document.getElementById('shareComposeLinkText');
 let shareComposeState = null;
 
-function openShareComposeModal({ title, totd, previewTitle, previewSubtitle, bodyText, linkUrl, imageBlob, shareTitle, btnEl }){
+function openShareComposeModal({ title, totd, eyebrow, previewTitle, previewSubtitle, bodyText, linkUrl, imageBlob, shareTitle, btnEl }){
   shareComposeModalTitle.textContent = title;
   shareComposeEyebrow.hidden = !totd;
+  document.getElementById('shareComposeEyebrowText').textContent = eyebrow || 'Talk of the Day';
   shareComposePreviewTitle.textContent = previewTitle;
   shareComposePreviewSubtitle.textContent = previewSubtitle;
   // The suggestion is a grey placeholder, not real text: it vanishes on
@@ -14290,20 +14959,26 @@ async function shareTalk(pick, btnEl, context='other'){
   // talk (see checkForSharedTalkLink()), and the ticket view they land
   // on has its own "Read on Gospel Library" link right there.
   const url = buildTalkShareUrl(pick);
-  const isTotd = context === 'totd';
+  // Idea 97 — 'mytotd' is a My Talk of the Day: the same daily framing,
+  // labelled as the person's own pick.
+  const isMine = context === 'mytotd';
+  const isTotd = context === 'totd' || isMine;
 
   // Starting text stays close to what shareTalk() has always said, minus
   // the link (now the compose modal's own locked row) and the trailing
   // "(via FindATalk)" (now redundant — the card's masthead carries that
   // attribution visually).
-  const bodyText = isTotd
+  const bodyText = isMine
+    ? "I thought of you while studying my Talk of the Day."
+    : isTotd
     ? "I thought of you while studying today's Talk of the Day."
     : 'I found this talk and thought of you.';
 
-  const imageBlob = await buildTalkShareCardBlob(pick, { totd: isTotd });
+  const imageBlob = await buildTalkShareCardBlob(pick, { totd: isTotd, mine: isMine });
   openShareComposeModal({
     title: isTotd ? "Share Today's Talk" : 'Share This Talk',
     totd: isTotd,
+    eyebrow: isMine ? 'My Talk of the Day' : 'Talk of the Day',
     previewTitle: title,
     previewSubtitle: speaker,
     bodyText,
@@ -14611,6 +15286,9 @@ document.addEventListener('touchend', (e)=>{
    scope. window.goToHomeScreen is the only bridge for that call to reach
    this by name. */
 window.goToHomeScreen = function goToHomeScreen(){
+  // Idea 97 — the My Talk of the Day sheet holds Home's filter grid while
+  // open; close it properly so the grid goes back first.
+  if (typeof closeMyTotdSheet === 'function') closeMyTotdSheet();
   document.querySelectorAll('.modal-overlay').forEach(el=> el.hidden = true);
   resultZone.style.display = 'none';
   listZone.style.display = 'none';
@@ -17235,7 +17913,11 @@ function exportBackupData(){
     planBadges: JSON.parse(JSON.stringify(planBadges)),
     notes: noteMap,
     noteUpdatedAt: {...noteUpdatedAt},
-    streak: loadStreak()
+    streak: loadStreak(),
+    // Idea 97 — My Talk of the Day setup (filters, preferUnread, startedAt,
+    // updatedAt), so every signed-in device draws the same talk. The Home
+    // toggle, the widget choice and My history stay per device.
+    myTotd: myTotd ? JSON.parse(JSON.stringify(myTotd)) : null
   };
 }
 /* Writes the backup to a file. Three paths, tried in order:
@@ -17746,6 +18428,11 @@ function mergeBackupData(data){
     });
     if (notesChanged) saveNotes();
   } catch(err){ console.error('[cloud sync] notes merge failed — other sections still ran', err); }
+  // Idea 97 — My Talk of the Day setup, last write wins by updatedAt. Not
+  // re-saved through saveMyTotd() (no cloud push of what just came down).
+  let myTotdChanged = false;
+  try { myTotdChanged = mergeMyTotdData(data.myTotd); }
+  catch(err){ console.error('[cloud sync] My Talk of the Day merge failed — other sections still ran', err); }
   if (favoritesChanged) saveFavorites();
   if (addedRead) saveRead();
   if (visitCountsChanged) saveVisitCounts();
@@ -17759,6 +18446,7 @@ function mergeBackupData(data){
     mirrorStreakToNative(loadStreak());
   }
   if (listsChanged){ saveCollections(); saveCollectionMembers(); }
+  if (myTotdChanged){ renderMyTotdSettings(); renderTalkOfTheDay(); }
   return {addedFavorites, addedLists, mergedLists, addedNotes};
 }
 /* ---------------------------------------------------------------
@@ -18153,6 +18841,11 @@ async function clearAllLocalDataAndSignOut(){
   collectionsOrder = { ids: [], at: 0 }; saveCollectionsOrder();
   noteMap = {}; noteUpdatedAt = {}; saveNotes();
   try { localStorage.removeItem(SIGN_IN_ASK_KEY); } catch(err){ /* not fatal */ } // idea 90 — the sign-in asks start over too
+  // Idea 97 — My Talk of the Day setup and its per-device history/map.
+  myTotd = null; saveMyTotd();
+  myTotdHistory = {}; myTotdToday = null; myTotdMap = {sig: '', days: {}};
+  try { [MY_TOTD_HISTORY_KEY, MY_TOTD_TODAY_KEY, MY_TOTD_MAP_KEY].forEach(k=> localStorage.removeItem(k)); } catch(err){ /* not fatal */ }
+  renderMyTotdSettings();
   saveStreak({count: 0, longest: 0, lastDate: null, activeDays: [], bridgedDays: []});
   // Same refresh list applyCloudMergeAndRefresh() uses, for the same
   // reason — every screen that could be showing now-stale data.
@@ -19403,9 +20096,58 @@ const CFM_CAL_DOW_LABELS = ['Mo','Tu','We','Th','Fr','Sa','Su'];
 // never drifts across different-length months (e.g. Jan 31 -> Feb 28).
 let totdCalViewDate = null;
 let totdCalSelectedKey = null;
+// Idea 97 — which history the calendar shows: 'official' (everyone's Talk
+// of the Day) or 'mine' (My Talks). Opens on whichever side Home's toggle
+// is on; the same small toggle inside the modal flips it.
+let totdCalMode = 'official';
+
+/* My Talks History, one day. Special days show everyone's talk for that
+   day with the note (conference days keep the conference marker); days
+   before My Talks was set up are grey and never backfilled. Returns
+   {kind: 'mine'|'shared'|'conference'|'none', talk, note}. */
+function myTotdCalendarDay(dateObj, dateKey){
+  if (!myTotd || dateKey < myTotd.startedAt || dateKey > localDateSeed()) return {kind: 'none'};
+  const shared = sharedTotdDay(dateObj);
+  if (shared){
+    const officialKey = totdHistory[dateKey];
+    const official = officialKey ? TALKS_BY_KEY[officialKey] : null;
+    if (shared.kind === 'conference' && !official) return {kind: 'conference'};
+    if (!official) return {kind: 'none'};
+    return {kind: 'shared', talk: official, note: sharedDayNote(shared).replace(' today.', ' that day.')};
+  }
+  const key = myTotdHistory[dateKey];
+  const talk = key ? TALKS_BY_KEY[key] : null;
+  return talk ? {kind: 'mine', talk} : {kind: 'none'};
+}
 
 function renderTotdCalendarResult(dateKey){
   totdCalResult.innerHTML = '';
+  if (totdCalMode === 'mine'){
+    const d = new Date(dateKey + 'T00:00:00');
+    const info = myTotdCalendarDay(d, dateKey);
+    if (info.kind === 'none') return;
+    const label = document.createElement('p');
+    label.className = 'totd-calendar-result-date';
+    label.textContent = d.toLocaleDateString(undefined, {weekday:'long', month:'long', day:'numeric', year:'numeric'});
+    totdCalResult.appendChild(label);
+    if (info.kind === 'conference'){
+      const note = document.createElement('p');
+      note.className = 'totd-calendar-conference-note';
+      note.textContent = joinedConferenceOn(dateKey)
+        ? 'General Conference. You joined in, and it counted toward your streak.'
+        : 'General Conference. Everyone shared the conference that day.';
+      totdCalResult.appendChild(note);
+      return;
+    }
+    if (info.note){
+      const note = document.createElement('p');
+      note.className = 'totd-calendar-conference-note totd-calendar-result-note';
+      note.textContent = info.note;
+      totdCalResult.appendChild(note);
+    }
+    totdCalResult.appendChild(buildListItemRow(info.talk));
+    return;
+  }
   const pickKey = totdHistory[dateKey];
   const talk = pickKey ? TALKS_BY_KEY[pickKey] : null;
   // Parsed without a 'Z' suffix so this reads as local midnight, not UTC
@@ -19454,6 +20196,10 @@ function renderTotdCalendar(){
   for (let day = 1; day <= daysInMonth; day++){
     const dateObj = new Date(y, m, day);
     const dateKey = localDateSeed(dateObj);
+    if (totdCalMode === 'mine'){
+      if (renderMyTotdCalendarDay(dateObj, dateKey, day, todayKey)) monthHasConference = true;
+      continue;
+    }
     const pickKey = totdHistory[dateKey];
     const hasHistory = !!pickKey;
     // Idea 87 — a General Conference day has no Talk of the Day, so it
@@ -19517,11 +20263,70 @@ function renderTotdCalendar(){
   totdCalNextBtn.disabled = (y === now.getFullYear() && m === now.getMonth());
 }
 
+// One day cell of My Talks History. Returns true for a conference day
+// (so the legend shows).
+function renderMyTotdCalendarDay(dateObj, dateKey, day, todayKey){
+  const info = myTotdCalendarDay(dateObj, dateKey);
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'totd-calendar-day';
+  if (dateKey === todayKey) btn.classList.add('is-today');
+  if (dateKey === totdCalSelectedKey) btn.classList.add('is-selected');
+  btn.textContent = String(day);
+  btn.disabled = info.kind === 'none';
+  const conference = info.kind === 'conference' || (info.kind === 'shared' && isConferenceDay(dateObj));
+  if (conference){
+    btn.classList.add('is-conference');
+    const dot = document.createElement('span');
+    dot.className = 'totd-calendar-day-conference';
+    dot.setAttribute('aria-hidden', 'true');
+    btn.appendChild(dot);
+  }
+  const checked = info.kind === 'conference' ? joinedConferenceOn(dateKey) : !!(info.talk && isVerifiedRead(info.talk));
+  if (checked){
+    const check = document.createElement('span');
+    check.className = 'totd-calendar-day-check';
+    check.innerHTML = CHECK_ICON_SVG;
+    btn.appendChild(check);
+  }
+  if (info.kind !== 'none'){
+    btn.setAttribute('aria-label', info.kind === 'conference' ? `General Conference, ${dateKey}` : `See the talk for ${dateKey}`);
+    btn.addEventListener('click', ()=>{
+      totdCalSelectedKey = dateKey;
+      renderTotdCalendar();
+      renderTotdCalendarResult(dateKey);
+    });
+  }
+  totdCalGrid.appendChild(btn);
+  return conference;
+}
+function syncTotdCalMode(){
+  const mine = totdCalMode === 'mine';
+  document.getElementById('totdCalendarModalTitle').textContent = mine ? 'My Talks History' : 'Talk of the Day History';
+  document.getElementById('totdCalHint').textContent = mine
+    ? "Pick any highlighted day to see that day's talk. Days before you started My Talks stay grey."
+    : "Pick any highlighted day to see that day's Talk of the Day.";
+  document.querySelectorAll('#totdCalViewToggle [data-totd-view]').forEach(btn=>{
+    btn.setAttribute('aria-pressed', String(btn.dataset.totdView === totdCalMode));
+  });
+}
+document.querySelectorAll('#totdCalViewToggle [data-totd-view]').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    if (btn.dataset.totdView === totdCalMode) return;
+    totdCalMode = btn.dataset.totdView;
+    totdCalSelectedKey = null;
+    totdCalResult.innerHTML = '';
+    syncTotdCalMode();
+    renderTotdCalendar();
+  });
+});
 function openTotdCalendarModal(){
   const now = new Date();
   totdCalViewDate = new Date(now.getFullYear(), now.getMonth(), 1);
   totdCalSelectedKey = null;
   totdCalResult.innerHTML = '';
+  totdCalMode = totdView; // the calendar follows Home's toggle (idea 97)
+  syncTotdCalMode();
   renderTotdCalendar();
   totdCalendarModalOverlay.hidden = false;
 }
@@ -19734,8 +20539,14 @@ if (window.location.search){
 }
 const cap = window.Capacitor;
 if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.App){
+  // Idea 97 — the iOS widget opens com.captainfun333.findatalk://my-talk
+  // when it's showing a My Talk of the Day, so the app lands on it.
+  const checkForMyTalkLink = (url)=>{
+    if (/^com\.captainfun333\.findatalk:\/\/my-talk/.test(url) && window.showMyTalkOfTheDay) window.showMyTalkOfTheDay();
+  };
   cap.Plugins.App.addListener('appUrlOpen', (data)=>{
     if (data && data.url){
+      checkForMyTalkLink(data.url);
       checkForSharedListLink(data.url);
       checkForSharedTalkLink(data.url);
       checkForLiveJoinLink(data.url);
@@ -19743,6 +20554,7 @@ if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.
   });
   cap.Plugins.App.getLaunchUrl().then((result)=>{
     if (result && result.url){
+      checkForMyTalkLink(result.url);
       checkForSharedListLink(result.url);
       checkForSharedTalkLink(result.url);
       checkForLiveJoinLink(result.url);
@@ -19766,6 +20578,8 @@ onForeground(checkForAnnouncement);
    call. */
 function closeTopmostModal(){
   const overlay = (id)=> document.getElementById(id);
+  // Idea 97 — the My Talk of the Day sheet can sit over Settings, so it goes first.
+  if (!overlay('myTotdModalOverlay').hidden){ closeMyTotdSheet(); return true; }
   if (!overlay('badgeCelebrationModalOverlay').hidden){ dismissBadgeCelebration(); return true; }
   // Idea 69 — note conflict just hides, deliberately no forced choice on
   // a plain back/Escape/backdrop dismissal (same as every other modal
