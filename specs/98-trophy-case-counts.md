@@ -111,7 +111,8 @@ every talk in the app". Change it to "Read every General Conference talk".
 
 - The badge window and new badges: `specs/99-badge-window.md`, built on the
   same branch as this.
-- Per-conference share cards, and "completed" for devotionals or magazines.
+- Share cards, including one for a finished conference:
+  `specs/100-share-cards.md`, built after this on the same branch. Also "completed" for devotionals or magazines.
 
 ## Release and repo processes
 

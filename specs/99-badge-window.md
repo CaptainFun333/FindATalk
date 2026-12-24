@@ -118,8 +118,8 @@ The count in Your FindATalk ("7 badges earned") covers both sides of the flip.
 
 ## Out of scope
 
-- Redesigning the share cards (separate idea). Sharing a badge must keep
-  working with today's card for every new badge.
+- The share cards' new look: `specs/100-share-cards.md`, built after this on
+  the same branch.
 - Badges for devotionals, magazines or conferences.
 - Study plan finish badges, which stay on their list's page.
 
