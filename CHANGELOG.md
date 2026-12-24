@@ -10,7 +10,8 @@ this updated.
 
 ## [Unreleased]
 
-Nothing yet.
+### Added
+- **My Talk of the Day**: a second daily talk drawn only from the speakers, callings, conferences and topics you choose. Switch between **Talk of the Day** and **My Talks** right under the card on Home, set your filters once (with an option to prefer talks you haven't read yet), and see your past picks in **My Talks History**. On Easter, Christmas, General Conference weekend and the other special days, everyone still reads the same talk. Your choice syncs across your devices when you're signed in, and in the app you can pick which one your widget and Siri show. (Website live immediately; the iPhone, iPad and Android apps, including their widgets and Siri, need new builds.)
 
 ## [1.8.6] — 2026-12-16
 

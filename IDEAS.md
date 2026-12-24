@@ -19,6 +19,7 @@ promise of what ships next. Grouped by status, most active first:
 93. Devotional sources — planned (a Source filter for Christmas, Relief Society, BYU Women's and young adult devotionals; same spec, ships after 92)
 94. Church magazine sources — in progress (built 2026-12-15, not yet pushed: Ensign 1971–2020, Liahona 2021+, New Era 1971–2020, For the Strength of Youth 2021+ and Friend as more Sources, about 2,900 leader-written articles; data only, so live for the website and 1.8.5+ apps on push; rerun `scripts/gather-magazines.js` monthly for new issues)
 95. BYU devotionals as a source — on hold (waiting on a reply from BYU Speeches about linking; General Authorities, general officers and all BYU presidents; first source linking off churchofjesuschrist.org, so it needs an app change and must stay out of older builds)
+97. My Talk of the Day — in progress (built 2026-12-24 on branch `claude/my-talk-of-the-day-c130cd`, not yet on main: a personal daily talk from your own filters, a Talk of the Day | My Talks toggle on Home, My Talks History, widget and Siri choice; special days stay shared; spec `specs/97-my-talk-of-the-day.md`; website live on merge, apps need new builds)
 84. Anonymous daily read counter — in progress (built 2026-12-16, not yet pushed: every install, signed in or not, reports its credited reads to the countDailyRead function, and the ledger calendar's TOTD number counts everyone from then on; needs a `firebase deploy` and new app builds, privacy page updated)
 68. Global "impact" counter — ongoing (data collection live. The ledger Stats tab now shows a trial "Loved by the community" block: most read, favorited and added-to-list talk, top speaker, topic and scripture chapter with "seek out" versions comparing reading to library share, and total study days. All counted by distinct signed-in members and hidden below 5 people. No in-app display yet)
 
@@ -39,6 +40,7 @@ promise of what ships next. Grouped by status, most active first:
 83. **Shorter list-share links** — built 2026-11-16 (packed `l=` param, old `list=` links still parse; Firestore short links not built) (analysis 2026-10-01; recommended: base-62 packed talk positions, no commas, ~half the length, old links still work; optional cap on name length; a Firestore short link like findatalk.com/l/abc123 is the only way to get tiny links but adds a backend + privacy disclosure)
 88. **Study plans** — in progress on the `study-plans` branch (2026-10-19): My order, personal plans, the finish badge, plan reminders and shared plans are all built; waiting on a `firebase deploy` and new app builds. Any list can become a plan: your own order, a finish date or a pace, a "Plan" check separate from Read ×N, slender cards on Home, a daily reminder that names the next talk in place of the Talk of the Day reminder, shared family/ward plans with one combined "Together" number, and a shareable finish badge on the list's page (not in the trophy drawer). Full spec: `specs/88-study-plans.md`; mockup: https://claude.ai/artifact/Q3SgCFkNB39FqxbdQpZmdr
 89. **Progress sharing / accountability buddy** — tabled 2026-10-23. Opt-in oversight of someone else's plan progress (parents, seminary/church leaders) is shelved after the children's-privacy research (COPPA parental consent is a heavy lift); study plans stay at the shared-list level (the combined Together number only). Specs kept for later: `specs/89-progress-sharing.md`, `specs/89-build-plan.md`, `specs/89-privacy-children-draft.md`, `specs/89-lawyer-email.md`.
+96. **CarPlay / Android Auto** — tabled 2026-12-18 until Brad asks the Church for permission to play talk audio in the app. A launcher-only car app that just hands off to Gospel Library likely isn't allowed: Apple's CarPlay app categories and Android Auto's media rules both expect the app itself to play the audio.
 
 ## Done
 
@@ -119,9 +121,9 @@ promise of what ships next. Grouped by status, most active first:
 
 ---
 
-**In progress:** 44, 68, 86, 87, 90, 91
+**In progress:** 44, 68, 86, 87, 90, 91, 97
 **Open:** 5, 6, 13, 17, 21, 29, 38, 47, 52, 53, 64, 66, 83, 84, 88
 **Done:** 3, 4, 57, 7, 8, 9, 10, 11, 12, 14, 15, 16, 18, 19, 20, 22, 23, 24, 25, 27, 28, 30, 31, 32, 33, 34, 35, 36, 37, 40, 41, 45, 46, 48, 49, 51, 54, 55, 56, 58, 59, 60, 61, 62, 63, 65, 67, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81, 82, 85
 **Disregarded:** 1, 2, 26, 50
-**Tabled:** 89
+**Tabled:** 89, 96
 **Obsolete:** 39, 42, 43

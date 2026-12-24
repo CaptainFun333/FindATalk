@@ -27,6 +27,9 @@ struct TalkEntry: TimelineEntry {
     // Color Palette in Settings, nil if they haven't (still Brass, the
     // default) — see PaletteStore below.
     let paletteOverride: String?
+    // Idea 97 — true when `talk` is the person's My Talk of the Day (see
+    // TalkStore.myTalkOfTheDay); the eyebrow then says so.
+    var isMine: Bool = false
 }
 
 /// Read-only mirror of an explicit light/dark choice made with the in-app
@@ -155,17 +158,22 @@ struct TalkOfDayProvider: TimelineProvider {
         return StreakStore.joinedConferenceToday() ? .joined : .asking
     }
 
+    /// Idea 97 — My Talk of the Day when the person chose it for the widget
+    /// and today is in the app's 30-day map; otherwise everyone's (special
+    /// days are never in the map, so they fall through to this as well).
+    private func entry(at now: Date) -> TalkEntry {
+        let mine = TalkStore.myTalkOfTheDay(date: now)
+        let pick = mine ?? TalkStore.talkOfTheDay(from: TalkStore.loadTalks(), date: now)
+        return TalkEntry(date: now, talk: pick, conference: conferenceCard(on: now), streakText: StreakStore.currentText(), themeOverride: ThemeStore.currentOverride(), paletteOverride: PaletteStore.currentOverride(), isMine: mine != nil)
+    }
+
     func getSnapshot(in context: Context, completion: @escaping (TalkEntry) -> Void) {
-        let now = Date()
-        let pick = TalkStore.talkOfTheDay(from: TalkStore.loadTalks(), date: now)
-        completion(TalkEntry(date: now, talk: pick, conference: conferenceCard(on: now), streakText: StreakStore.currentText(), themeOverride: ThemeStore.currentOverride(), paletteOverride: PaletteStore.currentOverride()))
+        completion(entry(at: Date()))
     }
 
     func getTimeline(in context: Context, completion: @escaping (Timeline<TalkEntry>) -> Void) {
-        let talks = TalkStore.loadTalks()
         let now = Date()
-        let pick = TalkStore.talkOfTheDay(from: talks, date: now)
-        let entry = TalkEntry(date: now, talk: pick, conference: conferenceCard(on: now), streakText: StreakStore.currentText(), themeOverride: ThemeStore.currentOverride(), paletteOverride: PaletteStore.currentOverride())
+        let current = entry(at: now)
 
         // Reload right after local midnight so tomorrow's pick shows up
         // promptly, rather than waiting on WidgetKit's own daily budget.
@@ -174,7 +182,7 @@ struct TalkOfDayProvider: TimelineProvider {
         let startOfToday = calendar.startOfDay(for: now)
         let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? now.addingTimeInterval(86400)
 
-        completion(Timeline(entries: [entry], policy: .after(startOfTomorrow)))
+        completion(Timeline(entries: [current], policy: .after(startOfTomorrow)))
     }
 }
 
@@ -366,7 +374,7 @@ struct TalkOfDayWidgetEntryView: View {
             // names General Conference anyway.
             let small = widgetFamily == .systemSmall
             if entry.conference == nil || !small {
-                eyebrow(entry.conference != nil ? "GENERAL CONFERENCE" : "TALK OF THE DAY", color: palette.brass)
+                eyebrow(entry.conference != nil ? "GENERAL CONFERENCE" : entry.isMine ? "MY TALK OF THE DAY" : "TALK OF THE DAY", color: palette.brass)
             }
 
             if let conference = entry.conference {
@@ -424,7 +432,10 @@ struct TalkOfDayWidgetEntryView: View {
         // all. Going straight to Safari bypassed the app entirely and
         // the streak just never moved. Requires the custom URL scheme
         // registered in App/Info.plist (CFBundleURLTypes).
-        .widgetURL(URL(string: "com.captainfun333.findatalk://"))
+        // Idea 97 — a My Talk of the Day opens the app on My Talks
+        // (checkForMyTalkLink() in docs/index.html); older app builds just
+        // open as before.
+        .widgetURL(URL(string: entry.isMine ? "com.captainfun333.findatalk://my-talk" : "com.captainfun333.findatalk://"))
         .talkOfDayBackground(palette.paperRaised)
     }
 }
