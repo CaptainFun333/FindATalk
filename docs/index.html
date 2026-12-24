@@ -12793,7 +12793,7 @@ function myTotdSummary(filters){
   else if (filters.session.length > 1) parts.push(`${filters.session.length} sessions`);
   if (filters.topic.length === 1) parts.push(TOPIC_LABELS[filters.topic[0]] || filters.topic[0]);
   else if (filters.topic.length > 1) parts.push(`${filters.topic.length} topics`);
-  if (filters.speaker.length === 1) parts.push(speakerDisplayName(filters.speaker[0]));
+  if (filters.speaker.length === 1) parts.push(filters.speaker[0]); // plain name, not the "Last, First" sort form
   else if (filters.speaker.length > 1) parts.push(`${filters.speaker.length} speakers`);
   return parts.length ? parts.join(' · ') : 'All General Conference talks';
 }
@@ -12932,7 +12932,7 @@ function renderMyTotdSheetCount(){
       : `Only ${n} talks match, so they'll come up often. Try widening a filter.`;
   } else {
     const weeks = Math.round(n / 7);
-    const span = n < 60 ? `about ${weeks} week${weeks === 1 ? '' : 's'}`
+    const span = n < 183 ? `about ${weeks} week${weeks === 1 ? '' : 's'}`
       : n < 730 ? `about ${Math.round(n / 30.4)} months`
       : `about ${Math.round(n / 365)} years`;
     myTotdCountEl.textContent = `${n.toLocaleString()} talks match. That's ${span} before any repeat.`;
@@ -12958,9 +12958,13 @@ myTotdSaveBtn.addEventListener('click', ()=>{
 document.getElementById('myTotdModalClose').addEventListener('click', closeMyTotdSheet);
 myTotdOverlay.addEventListener('click', (e)=>{ if (e.target === myTotdOverlay) closeMyTotdSheet(); });
 // Capture phase, so this sees an open filter menu before the menu's own
-// Escape handler closes it: that Escape closes only the menu.
+// Escape handler closes it: that Escape closes only the menu. Closing the
+// sheet stops the event, so Settings (open underneath it) stays open.
 document.addEventListener('keydown', (e)=>{
-  if (e.key === 'Escape' && !myTotdOverlay.hidden && !openDim) closeMyTotdSheet();
+  if (e.key === 'Escape' && !myTotdOverlay.hidden && !openDim){
+    closeMyTotdSheet();
+    e.stopImmediatePropagation();
+  }
 }, true);
 
 /* ---- Settings: "Widget and Siri show" + "My filters" ---- */
