@@ -524,6 +524,15 @@
     :root:not([data-theme="light"])[data-palette]{ --medal:var(--brass); --on-medal:var(--paper); }
   }
 
+  /* Idea 100 — the gilt on the cloth-coloured share cards: frame, small
+     text and medal, and the number on that medal. Same in light and dark,
+     since --accent-fill behind it is too. */
+  :root{ --card-gilt:#d9b765; --card-gilt-ink:#4a1a21; }
+  :root[data-palette="rose"]{ --card-gilt:#fdf1e6; --card-gilt-ink:#5a3f12; }
+  :root[data-palette="slate"]{ --card-gilt:#d9c28f; --card-gilt-ink:#3b1f33; }
+  :root[data-palette="sage"]{ --card-gilt:#ecdcb6; --card-gilt-ink:#4a2616; }
+  :root[data-palette="celestial"]{ --card-gilt:#e8d38a; --card-gilt-ink:#241f4d; }
+
   *{box-sizing:border-box;}
   html,body{margin:0;padding:0;}
   body{
@@ -970,6 +979,9 @@
   }
   .celebration-conference strong{ display:block; color:var(--ink); }
   .celebration-conference[hidden]{ display:none; }
+  .celebration-share{ display:block; margin:0 auto 12px; }
+  .celebration-share[hidden]{ display:none; }
+  .conf-share{ display:block; margin:12px auto 0; }
   .sr-only{ position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
   /* A modal with steps inside it (My Badges, Conferences Completed). */
   .modal-title-group{ display:flex; align-items:center; gap:2px; min-width:0; }
@@ -4838,6 +4850,7 @@
       <div class="celebration-medals" id="badgeCelebrationMedals" hidden></div>
       <p class="modal-copy" id="badgeCelebrationDesc"></p>
       <p class="celebration-conference" id="badgeCelebrationConference" hidden></p>
+      <button type="button" class="btn btn-ghost celebration-share" id="badgeCelebrationShareBtn" hidden></button>
       <!-- Idea 90 — the sign-in pitch, attached to a Talks Read badge
            (never its own pop-up here). Shown/hidden per badge by
            showNextBadgeCelebration(); see the idea 90 block in the script. -->
@@ -6707,7 +6720,9 @@ function renderConferencesView(step){
   const confs = conferenceProgress();
   if (step.view === 'conference'){
     const conf = confs.find(c=> c.key === step.key);
-    body.innerHTML = `<div class="conf-hero"><span>${conf.left ? `${conf.read} of ${conf.total} read` : `All ${conf.total} talks read`}</span></div>`;
+    body.innerHTML = `<div class="conf-hero"><span>${conf.left ? `${conf.read} of ${conf.total} read` : `All ${conf.total} talks read`}</span>${
+      conf.left ? '' : `<button type="button" class="btn btn-ghost conf-share" data-share-conference="${conf.key}" aria-label="Share ${conf.label}">Share</button>`
+    }</div>`;
     [['Left to read', conf.talks.filter(t=> !isRead(t))], ['Read', conf.talks.filter(isRead)]].forEach(([label, talks])=>{
       if (!talks.length) return;
       const heading = document.createElement('p');
@@ -8952,6 +8967,13 @@ function showNextBadgeCelebration(){
   const lines = badges.length ? finished : finished.slice(1); // the first one is the title when it's on its own
   confEl.hidden = !lines.length;
   confEl.innerHTML = lines.map(c=> `<strong>You finished ${c.label}!</strong> All ${c.total} talks read`).join('<br>');
+  const shareConfBtn = document.getElementById('badgeCelebrationShareBtn'); // idea 100
+  shareConfBtn.hidden = !finished.length;
+  if (finished.length){
+    shareConfBtn.dataset.conference = finished[0].key;
+    shareConfBtn.textContent = `Share ${finished[0].label}`;
+    delete shareConfBtn.dataset.defaultHtml; // flashShareButton()'s copy, maybe of another conference's label
+  }
   renderBadgeSignInAsk(shownCelebration); // idea 90
   overlay.hidden = false;
   notePopupShownToday(); // idea 76
@@ -9292,32 +9314,39 @@ const MAJOR_TIERS = { reading: [100, 500, 1000], streak: [100, 365, 1000], days:
 const MEDALS_PER_ROW = 4;
 const BADGES_DAYS_VIEW_KEY = 'findATalkBadgesDaysView'; // which side of the days flip was last showing
 function badgesDaysKind(){ return readPref(BADGES_DAYS_VIEW_KEY, 'streak') === 'days' ? 'days' : 'streak'; }
-function medalPoints(count, radiusAt){
-  return Array.from({ length: count }, (_, i)=>{
-    const angle = (i + (count === 8 ? .5 : 0)) / count * 2 * Math.PI, r = radiusAt(i);
-    return `${(32 + r * Math.sin(angle)).toFixed(1)},${(32 - r * Math.cos(angle)).toFixed(1)}`;
-  }).join(' ');
+/* The one definition of each medal's shape, in a 64-unit box centered on
+   32,32: round for talks, scalloped for days in a row, eight-sided for
+   total days. The badge window puts these in an SVG and the share cards
+   (idea 100) draw the same path data on a canvas with Path2D. */
+const MEDAL_BODY = 30, MEDAL_RIM = 23;
+function medalPath(kind, radius){
+  if (kind !== 'streak' && kind !== 'days') return `M${32 - radius} 32a${radius} ${radius} 0 1 0 ${2 * radius} 0a${radius} ${radius} 0 1 0 ${-2 * radius} 0Z`;
+  const count = kind === 'days' ? 8 : 32;
+  return 'M' + Array.from({ length: count }, (_, i)=>{
+    const angle = (i + (count === 8 ? .5 : 0)) / count * 2 * Math.PI;
+    const r = kind === 'days' ? radius + 1 : i % 2 ? radius * .9 : radius;
+    return `${(32 + r * Math.sin(angle)).toFixed(1)} ${(32 - r * Math.cos(angle)).toFixed(1)}`;
+  }).join('L') + 'Z';
 }
-// Round for talks, scalloped for days in a row, eight-sided for total days.
-function medalOutline(kind, radius, attrs){
-  if (kind === 'reading') return `<circle cx="32" cy="32" r="${radius}" ${attrs}/>`;
-  const points = kind === 'days' ? medalPoints(8, ()=> radius + 1) : medalPoints(24, i=> i % 2 ? radius * .88 : radius);
-  return `<polygon points="${points}" stroke-linejoin="round" ${attrs}/>`;
+function medalNumber(value){
+  const text = formatCount(value);
+  const size = { 1: 21, 2: 20, 3: 17 }[text.length] || 13;
+  return { text, size, y: 32 + size * .35 };
 }
 // state: 'earned' | 'next' | 'later'; `fill` (0 to 1) is how full the next one's ring is.
 function medalSvg(def, state, fill = 0){
-  const text = formatCount(def.threshold);
-  const size = { 1: 21, 2: 20, 3: 17 }[text.length] || 13;
-  const number = cls=> `<text x="32" y="${32 + size * .35}" text-anchor="middle" font-size="${size}" class="${cls}">${text}</text>`;
+  const { text, size, y } = medalNumber(def.threshold);
+  const outline = (radius, cls)=> `<path d="${medalPath(def.kind, radius)}" stroke-linejoin="round" class="${cls}"/>`;
+  const number = cls=> `<text x="32" y="${y}" text-anchor="middle" font-size="${size}" class="${cls}">${text}</text>`;
   const ring = 2 * Math.PI * 28;
   const major = state === 'earned' && MAJOR_TIERS[def.kind].includes(def.threshold);
   const inner = state === 'earned'
-    ? medalOutline(def.kind, 30, 'class="m-body"') + '<circle cx="32" cy="32" r="23" class="m-rim"/>' + number('m-num')
+    ? outline(MEDAL_BODY, 'm-body') + `<circle cx="32" cy="32" r="${MEDAL_RIM}" class="m-rim"/>` + number('m-num')
     : state === 'next'
       ? '<circle cx="32" cy="32" r="28" class="m-track"/>'
         + (fill > 0 ? `<circle cx="32" cy="32" r="28" class="m-fill" stroke-dasharray="${(ring * Math.min(fill, 1)).toFixed(1)} ${ring.toFixed(1)}" transform="rotate(-90 32 32)"/>` : '')
         + number('m-num-next')
-      : medalOutline(def.kind, 28, 'class="m-later"') + number('m-num-later');
+      : outline(28, 'm-later') + number('m-num-later');
   return `<svg class="medal-svg${major ? ' is-major' : ''}" viewBox="0 0 64 64" aria-hidden="true">${inner}</svg>`;
 }
 /* One group as the window shows it. `now` is what the next medal's ring and
@@ -14441,18 +14470,18 @@ async function performShare({title, text, imageBlob}, btnEl){
   flashShareButton(btnEl, copied ? 'Copied!' : 'Copy failed');
 }
 
-/* ---------------- idea 71 — generated share-card images ----------------
-   Canvas-rendered, not a captured screenshot/DOM-to-image conversion —
-   plain 2D canvas APIs only, no image-manipulation library, consistent
-   with this app's existing single-file/no-unnecessary-dependencies
-   pattern. Exported at 1080x1080 (a size that reads reasonably across
-   Instagram/X/Facebook without per-platform variants — the OS share sheet,
-   not this app, is what actually routes to a specific destination).
-   Every drawing measurement below is written at a 360-unit design scale
-   (matching the mockup this was built from) and multiplied by
-   SHARE_CARD_SCALE, so the numbers read the same as the design notes. */
+/* ---------------- Generated share-card images (ideas 71 and 100) ----------------
+   Plain 2D canvas, 1080x1080 PNGs; measurements are in those pixels (the
+   mockup boards are half size). Two styles, like a well-kept book: the
+   page (paper, double brass frame) for talks and the Your FindATalk
+   recap, and the cover (the palette's button colour, gilt frame) for
+   things someone achieved. Shared images are mostly seen as chat
+   thumbnails, so nothing is set smaller than 30px. */
 const SHARE_CARD_PX = 1080;
-const SHARE_CARD_SCALE = SHARE_CARD_PX / 360;
+const CARD_LEFT = 120, CARD_WIDTH = SHARE_CARD_PX - 2 * CARD_LEFT;
+const CARD_TOP = 104;             // where content may start, inside the frame
+const CARD_FOOTER_BASELINE = 970;
+const CARD_RULE_Y = 896;          // page cards' line above the footer
 
 // Palette read LIVE from the same CSS custom properties every other
 // surface in the app already uses — not a separate hardcoded table — so
@@ -14464,26 +14493,39 @@ const SHARE_CARD_SCALE = SHARE_CARD_PX / 360;
 function readCardPalette(){
   const cs = getComputedStyle(document.documentElement);
   const v = (name)=> cs.getPropertyValue(name).trim();
-  return { ink: v('--ink'), inkSoft: v('--ink-soft'), paper: v('--paper'), accentA: v('--brass'), line: v('--line') };
+  return { ink: v('--ink'), inkSoft: v('--ink-soft'), paper: v('--paper'), brass: v('--brass'), burgundy: v('--burgundy'),
+    line: v('--line'), tint: v('--tint'), accentFill: v('--accent-fill'), onAccent: v('--on-accent'),
+    gilt: v('--card-gilt'), giltInk: v('--card-gilt-ink') };
 }
 
-async function ensureShareFontsReady(){
-  if (document.fonts && document.fonts.ready){
-    try { await document.fonts.ready; } catch(err){ /* ignore — worst case, measures against a fallback font this one time */ }
-  }
+/* document.fonts.ready isn't enough: a face the page hasn't used yet never
+   starts loading, so it "is ready" and canvas silently draws a fallback.
+   Each face has to be asked for by name. `text` picks up any extra
+   character range (a macron in a speaker's name). Gives up after 2.5s so
+   an offline share still goes out. */
+const CARD_FONT_FACES = ['italic 500 40px Lora', '600 40px Lora', '700 40px Lora', '400 40px Inter', '500 40px Inter', '600 40px Inter', '700 40px Inter'];
+async function ensureShareFontsReady(text){
+  if (!document.fonts || !document.fonts.load) return;
+  try {
+    await Promise.race([
+      Promise.all(CARD_FONT_FACES.map(face=> document.fonts.load(face, text || 'FindATalk 0123'))),
+      new Promise(resolve=> setTimeout(resolve, 2500))
+    ]);
+  } catch(err){ /* worst case, a fallback font this one time */ }
 }
 
 // Canvas has no native text wrapping — greedy word-wrap against whatever
 // font is currently set on `ctx`.
+// An em dash is a break point too ("Missionary—Always—Everywhere").
 function wrapCanvasLines(ctx, text, maxWidth){
-  const words = text.split(/\s+/);
+  const words = text.match(/\s*(?:—+|[^\s—]+—*)/g) || [];
   const lines = [];
   let line = '';
   words.forEach(word=>{
-    const test = line ? `${line} ${word}` : word;
+    const test = line ? line + word.replace(/^\s+/, ' ') : word.trim();
     if (line && ctx.measureText(test).width > maxWidth){
       lines.push(line);
-      line = word;
+      line = word.trim();
     } else {
       line = test;
     }
@@ -14499,14 +14541,9 @@ function ellipsizeCanvasText(ctx, text, maxWidth){
   return t + '…';
 }
 
-/* The talk card's title/quote fit-to-box rule (idea 71): shrinks
-   font-size from maxPx down to minPx until the text wraps within
-   maxWidth/maxHeight at that size, then truncates the last line with a
-   real ellipsis if even the floor size still doesn't fit — so neither
-   field can ever draw past the card's edge, checked against the real
-   longest title (101 chars) and longest kicker (233 chars) in
-   docs/data.json. Mirrors the DOM mockup's shrink/truncate loop, using
-   ctx.measureText() instead of the DOM's scrollHeight/scrollWidth. */
+/* Shrinks font-size from maxPx down to minPx until the text wraps within
+   maxWidth/maxHeight, then truncates the last line with an ellipsis if
+   even the floor size doesn't fit, so nothing can draw past its box. */
 function fitCanvasText(ctx, text, {fontFamily, weight, style, maxPx, minPx, maxWidth, maxHeight, lineHeight}){
   const styleStr = style || 'normal';
   let size = maxPx;
@@ -14514,7 +14551,8 @@ function fitCanvasText(ctx, text, {fontFamily, weight, style, maxPx, minPx, maxW
   for(;;){
     ctx.font = `${styleStr} ${weight} ${size}px ${fontFamily}`;
     lines = wrapCanvasLines(ctx, text, maxWidth);
-    if (lines.length * size * lineHeight <= maxHeight || size <= minPx) break;
+    const fits = lines.length * size * lineHeight <= maxHeight && lines.every(l=> ctx.measureText(l).width <= maxWidth);
+    if (fits || size <= minPx) break;
     size -= 1;
   }
   const maxLines = Math.max(1, Math.floor(maxHeight / (size * lineHeight)));
@@ -14529,376 +14567,274 @@ function canvasToPngBlob(canvas){
   return new Promise(resolve=> canvas.toBlob(resolve, 'image/png'));
 }
 
-// Masthead — wordmark + thin rule + star, the card's one permanent brand
-// mark (replaces the original "General Conference" eyebrow). Returns the
-// y position immediately below it.
-function drawCardMasthead(ctx, W, palette, topY){
-  const s = SHARE_CARD_SCALE;
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.fillStyle = palette.ink;
-  ctx.font = `700 ${21*s}px Lora, serif`;
-  ctx.fillText('FindATalk', W/2, topY + 21*s);
-  const ruleY = topY + 21*s + 13*s;
-  const starHalf = 7*s, ruleGap = 8*s;
-  ctx.strokeStyle = palette.line;
-  ctx.lineWidth = Math.max(1, s);
-  ctx.beginPath();
-  ctx.moveTo(26*s, ruleY);
-  ctx.lineTo(W/2 - starHalf - ruleGap, ruleY);
-  ctx.moveTo(W/2 + starHalf + ruleGap, ruleY);
-  ctx.lineTo(W - 26*s, ruleY);
-  ctx.stroke();
-  ctx.fillStyle = palette.accentA;
-  ctx.font = `${13*s}px sans-serif`;
-  ctx.fillText('☆', W/2, ruleY + 4*s);
-  return ruleY + 18*s;
-}
-
-// TOTD tag — icon + label + real date, reusing the exact calendar glyph
-// already drawn for #totdCalendarBtn's own SVG (a rect + three short
-// lines), redrawn directly on canvas rather than rasterizing the SVG.
-// Same short-date format already used elsewhere for badge-earned dates.
-function drawTotdTag(ctx, W, palette, topY){
-  const s = SHARE_CARD_SCALE;
-  const iconSize = 12*s;
-  const label = 'TALK OF THE DAY';
-  ctx.textAlign = 'left';
-  ctx.font = `700 ${10*s}px Inter, sans-serif`;
-  const labelWidth = ctx.measureText(label).width;
-  const totalWidth = iconSize + 6*s + labelWidth;
-  const x = W/2 - totalWidth/2;
-  const labelBaseline = topY + iconSize*0.8;
-  ctx.strokeStyle = palette.accentA;
-  ctx.lineWidth = 1.6*s;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-  const iy = topY;
-  ctx.strokeRect(x + iconSize*0.146, iy + iconSize*0.208, iconSize*0.708, iconSize*0.667);
-  ctx.beginPath();
-  ctx.moveTo(x + iconSize*0.146, iy + iconSize*0.396);
-  ctx.lineTo(x + iconSize*0.854, iy + iconSize*0.396);
-  ctx.moveTo(x + iconSize*0.333, iy + iconSize*0.125);
-  ctx.lineTo(x + iconSize*0.333, iy + iconSize*0.292);
-  ctx.moveTo(x + iconSize*0.667, iy + iconSize*0.125);
-  ctx.lineTo(x + iconSize*0.667, iy + iconSize*0.292);
-  ctx.stroke();
-  ctx.fillStyle = palette.accentA;
-  ctx.fillText(label, x + iconSize + 6*s, labelBaseline);
-  ctx.textAlign = 'center';
-  ctx.font = `${10*s}px Inter, sans-serif`;
-  ctx.fillStyle = palette.inkSoft;
-  const dateStr = new Date().toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'});
-  ctx.fillText(dateStr, W/2, topY + 10*s + 15*s);
-  return topY + 10*s + 15*s + 16*s;
-}
-
-function drawCardFooterUrl(ctx, W, H, palette){
-  const s = SHARE_CARD_SCALE;
-  ctx.textAlign = 'center';
-  ctx.font = `${10.5*s}px Inter, sans-serif`;
-  ctx.fillStyle = palette.inkSoft;
-  ctx.fillText('findatalk.com', W/2, H - 22*s);
-}
-
-// The talk card — quote-forward layout. `opts.totd` draws the TOTD tag
-// (and its real date) between the masthead and the title.
-async function buildTalkShareCardBlob(pick, opts){
-  await ensureShareFontsReady();
-  const isTotd = !!(opts && opts.totd);
-  const s = SHARE_CARD_SCALE;
-  const W = SHARE_CARD_PX, H = SHARE_CARD_PX;
+/* Background, double frame and footer. `content(card)` is called with
+   `top`/`bottom`, the space it has to fill or center in. */
+async function drawShareCard({ cover, text, content }){
+  await ensureShareFontsReady(text);
   const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
+  canvas.width = canvas.height = SHARE_CARD_PX;
   const ctx = canvas.getContext('2d');
   const palette = readCardPalette();
+  const colors = cover
+    ? { back: palette.accentFill, frame: palette.gilt, main: palette.onAccent, soft: palette.gilt, name: palette.onAccent }
+    : { back: palette.paper, frame: palette.brass, main: palette.ink, soft: palette.inkSoft, name: palette.burgundy };
+  ctx.fillStyle = colors.back;
+  ctx.fillRect(0, 0, SHARE_CARD_PX, SHARE_CARD_PX);
+  ctx.strokeStyle = colors.frame;
+  ctx.lineWidth = 4;
+  ctx.strokeRect(38, 38, SHARE_CARD_PX - 76, SHARE_CARD_PX - 76);
+  ctx.lineWidth = 2;
+  ctx.strokeRect(51, 51, SHARE_CARD_PX - 102, SHARE_CARD_PX - 102);
+  if (!cover){
+    ctx.fillStyle = palette.line;
+    ctx.fillRect(CARD_LEFT, CARD_RULE_Y, CARD_WIDTH, 2);
+  }
+  ctx.font = '700 46px Lora, serif';
+  ctx.fillStyle = colors.name;
+  ctx.fillText('FindATalk', CARD_LEFT, CARD_FOOTER_BASELINE);
+  ctx.textAlign = 'right';
+  ctx.font = '500 30px Inter, sans-serif';
+  ctx.fillStyle = colors.soft;
+  ctx.fillText('findatalk.com', CARD_LEFT + CARD_WIDTH, CARD_FOOTER_BASELINE);
+  ctx.textAlign = 'left';
+  content({ ctx, palette, colors, top: CARD_TOP, bottom: cover ? 910 : CARD_RULE_Y - 40 });
+  return canvasToPngBlob(canvas);
+}
+/* A run of text sized to fit, not yet drawn, so blocks can be measured and
+   centered together. `gap` is the space above it. */
+function cardText(ctx, text, { font = 'Inter, sans-serif', weight = 400, style = 'normal', px, minPx = px, lineHeight = 1.3, maxHeight = px * lineHeight, color, gap = 0, balance = true }){
+  let { size, lines } = fitCanvasText(ctx, text, { fontFamily: font, weight, style, maxPx: px, minPx, maxWidth: CARD_WIDTH, maxHeight, lineHeight });
+  // Even out the lines, so a title doesn't leave one short word on its own.
+  if (balance && lines.length > 1 && !lines[lines.length - 1].endsWith('…')){
+    for (let width = CARD_WIDTH - 20; width > CARD_WIDTH / 2; width -= 20){
+      const tighter = wrapCanvasLines(ctx, text, width);
+      if (tighter.length > lines.length || tighter.some(l=> ctx.measureText(l).width > width)) break;
+      lines = tighter;
+    }
+  }
+  return {
+    gap, height: lines.length * size * lineHeight,
+    draw(y, align){
+      ctx.font = `${style} ${weight} ${size}px ${font}`;
+      ctx.fillStyle = color;
+      ctx.textAlign = align;
+      const x = align === 'center' ? SHARE_CARD_PX / 2 : CARD_LEFT;
+      lines.forEach((line, i)=> ctx.fillText(line, x, y + size * lineHeight * (i + .5) + size * .35));
+      ctx.textAlign = 'left';
+    }
+  };
+}
+// Stacks blocks, centered as a group between top and bottom.
+function stackCardBlocks(blocks, top, bottom, align){
+  const total = blocks.reduce((sum, b, i)=> sum + b.height + (i ? b.gap : 0), 0);
+  let y = top + Math.max(0, (bottom - top - total) / 2);
+  blocks.forEach((b, i)=>{
+    if (i) y += b.gap;
+    b.draw(y, align);
+    y += b.height;
+  });
+}
+const CARD_SERIF = 'Lora, serif';
 
-  ctx.fillStyle = palette.paper;
-  ctx.fillRect(0, 0, W, H);
+/* Two big-number-over-label pairs side by side, used by the recap and My
+   Year. `pairs` is [[number, label], [number, label]]. */
+function cardStatPair(ctx, pairs, colors, gap){
+  return {
+    gap, height: 124,
+    draw(y){
+      pairs.forEach(([value, label], i)=>{
+        const x = CARD_LEFT + i * (CARD_WIDTH / 2 + 20);
+        ctx.font = `700 68px ${CARD_SERIF}`;
+        ctx.fillStyle = colors.main;
+        ctx.fillText(String(value), x, y + 60);
+        ctx.font = '400 32px Inter, sans-serif';
+        ctx.fillStyle = colors.soft;
+        ctx.fillText(label, x, y + 114);
+      });
+    }
+  };
+}
 
-  const padTop = 26*s, padSide = 28*s, padBottom = 22*s;
-  let y = drawCardMasthead(ctx, W, palette, padTop);
-  if (isTotd) y = drawTotdTag(ctx, W, palette, y);
-
-  const contentWidth = W - padSide*2;
+/* The talk card. The quote leads when the talk has one; most don't, and
+   then the title does, upright and with no quotation marks, since it isn't
+   a quote (idea 100). `opts.totd` hangs a dated bookmark from the frame. */
+function buildTalkShareCardBlob(pick, opts){
   const [title, speaker] = pick;
-  const role = talkRole(pick);
-  const roleLabel = role ? ROLE_LABELS[role] : '';
-  const year = pick[2], month = pick[3];
-  const confLabel = talkEventLabel(pick);
-  const quoteText = `“${talkKicker(pick) || title}”`;
-
-  // Fixed heights reserved up front for the title box, the meta block,
-  // and the footer (canvas has no flex layout to claim leftover space
-  // the way the DOM mockup's flex:1 1 auto did) so the quote gets
-  // whatever's actually left over, same intent as the mockup.
-  const titleBoxH = 54*s;
-  const metaH = 70*s;
-  const footerH = 40*s;
-  const titleGap = 14*s, quoteMetaGap = 12*s;
-
-  const titleFit = fitCanvasText(ctx, title.toUpperCase(), {
-    fontFamily:'Inter, sans-serif', weight:700, maxPx:12.5*s, minPx:9*s,
-    maxWidth:contentWidth, maxHeight:titleBoxH, lineHeight:1.35
-  });
-  ctx.textAlign = 'left';
-  ctx.fillStyle = palette.inkSoft;
-  ctx.font = `700 ${titleFit.size}px Inter, sans-serif`;
-  titleFit.lines.forEach((line, i)=> ctx.fillText(line, padSide, y + titleFit.size*(i + 0.85)));
-  y += titleFit.lines.length * titleFit.size * 1.35 + titleGap;
-  const quoteBoxTop = y;
-  const quoteBoxH = Math.max(40*s, H - padBottom - footerH - metaH - quoteMetaGap - quoteBoxTop);
-
-  const quoteFit = fitCanvasText(ctx, quoteText, {
-    fontFamily:'Lora, serif', weight:500, style:'italic', maxPx:19*s, minPx:13*s,
-    maxWidth:contentWidth, maxHeight:quoteBoxH, lineHeight:1.38
-  });
-  const quoteBlockH = quoteFit.lines.length * quoteFit.size * 1.38;
-  let qy = quoteBoxTop + Math.max(0, (quoteBoxH - quoteBlockH) / 2) + quoteFit.size*0.85;
-  ctx.fillStyle = palette.ink;
-  ctx.font = `italic 500 ${quoteFit.size}px Lora, serif`;
-  quoteFit.lines.forEach(line=>{ ctx.fillText(line, padSide, qy); qy += quoteFit.size * 1.38; });
-
-  let my = H - padBottom - footerH - metaH + 18*s;
-  ctx.font = `700 ${14*s}px Inter, sans-serif`;
-  ctx.fillStyle = palette.ink;
-  ctx.fillText(ellipsizeCanvasText(ctx, speaker, contentWidth), padSide, my);
-  my += 16*s;
-  if (roleLabel){
-    ctx.font = `${12*s}px Inter, sans-serif`;
-    ctx.fillStyle = palette.inkSoft;
-    ctx.fillText(ellipsizeCanvasText(ctx, roleLabel, contentWidth), padSide, my);
-    my += 15*s;
-  }
-  ctx.font = `${11.5*s}px Inter, sans-serif`;
-  ctx.fillStyle = palette.inkSoft;
-  ctx.fillText(confLabel, padSide, my);
-
-  drawCardFooterUrl(ctx, W, H, palette);
-  return canvasToPngBlob(canvas);
-}
-
-/* The badge/Supporter/streak layout — a centered "achievement" card
-   instead of the talk card's quote-forward one, since none of these three
-   have a quote to lead with. `centerpiece(ctx, cx, cy, s)` draws whatever
-   goes above the title (an emoji icon, a star cluster, or a big number) —
-   the one part that genuinely differs between the three variants. Badge
-   labels/descriptions are short, fixed, closed-vocabulary strings (the
-   longest real BADGE_DEFS entry is "1,000 Talks Read" / "Read 1,000
-   talks"), nowhere near the talk card's 101/233-character worst cases, so
-   a single-line ellipsis is enough here — the heavier shrink-then-
-   truncate loop above isn't needed for this layout. */
-async function buildAchievementShareCardBlob({ title, desc, dateLine, centerpiece }){
-  await ensureShareFontsReady();
-  const s = SHARE_CARD_SCALE;
-  const W = SHARE_CARD_PX, H = SHARE_CARD_PX;
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const palette = readCardPalette();
-
-  ctx.fillStyle = palette.paper;
-  ctx.fillRect(0, 0, W, H);
-
-  const padTop = 26*s, padSide = 28*s, padBottom = 22*s;
-  const mastBottom = drawCardMasthead(ctx, W, palette, padTop);
-  const footerH = 40*s;
-  const centerTop = mastBottom;
-  const centerBottom = H - padBottom - footerH;
-  const cx = W/2;
-
-  ctx.textAlign = 'center';
-  const cpBottom = centerpiece(ctx, cx, centerTop, s);
-
-  let ty = cpBottom;
-  if (title){
-    ty += 30*s;
-    ctx.font = `italic 600 ${19*s}px Lora, serif`;
-    ctx.fillStyle = palette.ink;
-    ctx.fillText(ellipsizeCanvasText(ctx, title, W - padSide*2), cx, ty);
-    ty += 26*s;
-  } else {
-    ty += 26*s;
-  }
-  ctx.font = `${12.5*s}px Inter, sans-serif`;
-  ctx.fillStyle = palette.inkSoft;
-  ctx.fillText(ellipsizeCanvasText(ctx, desc, W - padSide*2), cx, ty);
-
-  if (dateLine){
-    ty += 22*s;
-    ctx.font = `${10.5*s}px Inter, sans-serif`;
-    ctx.fillStyle = palette.inkSoft;
-    ctx.fillText(dateLine, cx, ty);
-  }
-
-  drawCardFooterUrl(ctx, W, H, palette);
-  return canvasToPngBlob(canvas);
-}
-
-function buildBadgeShareCardBlob({ icon, title, desc, earnedAt }){
-  const dateStr = earnedAt ? `Earned ${new Date(earnedAt).toLocaleDateString('en-US', {month:'short', day:'numeric', year:'numeric'})}` : '';
-  return buildAchievementShareCardBlob({
-    title, desc, dateLine: dateStr,
-    centerpiece(ctx, cx, topY, s){
-      ctx.font = `${40*s}px sans-serif`;
-      ctx.fillText(icon, cx, topY + 40*s);
-      return topY + 40*s + 8*s; // emoji glyphs hang below the baseline
+  const kicker = talkKicker(pick);
+  const event = talkEventLabel(pick);
+  return drawShareCard({ text: `${title} ${speaker} ${kicker || ''}`, content({ ctx, palette, colors, top, bottom }){
+    if (opts && opts.totd){
+      const label = `Talk of the Day · ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}`;
+      ctx.font = '600 32px Inter, sans-serif';
+      ctx.fillStyle = palette.accentFill;
+      ctx.fillRect(CARD_LEFT, 52, ctx.measureText(label).width + 56, 72);
+      ctx.fillStyle = palette.onAccent;
+      ctx.fillText(label, CARD_LEFT + 28, 99);
+      top = 152;
     }
-  });
+    const credit = kicker ? [
+      cardText(ctx, title, { weight: 700, px: 40, minPx: 34, maxHeight: 156, color: colors.main }),
+      cardText(ctx, `${speaker}, ${pick[5] ? event : event.replace(' General Conference', '')}`, { px: 36, minPx: 32, maxHeight: 94, color: colors.soft, gap: 8 })
+    ] : [
+      cardText(ctx, speaker, { weight: 700, px: 40, minPx: 34, maxHeight: 104, color: colors.main }),
+      cardText(ctx, event, { px: 36, minPx: 32, maxHeight: 94, color: colors.soft, gap: 8 })
+    ];
+    const creditTop = bottom - credit[0].height - credit[1].gap - credit[1].height;
+    const room = creditTop - 32 - top;
+    const lead = kicker
+      // Quotation marks already inside the quote become single ones.
+      ? cardText(ctx, `“${kicker.replace(/“/g, '‘').replace(/”/g, '’')}”`, { font: CARD_SERIF, weight: 500, style: 'italic', px: 82, minPx: 40, maxHeight: room, color: colors.main, balance: false })
+      : cardText(ctx, title, { font: CARD_SERIF, weight: 600, px: 96, minPx: 48, lineHeight: 1.18, maxHeight: room, color: colors.main });
+    stackCardBlocks([lead], top, top + room, 'left');
+    stackCardBlocks(credit, creditTop, bottom, 'left');
+  } });
 }
 
+/* Every cover card but My Year: an optional medal or star cluster over
+   centered lines. `lines` are cardText() options plus `text`. */
+function buildCoverCardBlob({ emblem, lines }){
+  return drawShareCard({ cover: true, text: lines.map(l=> l.text).join(' '), content({ ctx, palette, colors, top, bottom }){
+    const blocks = lines.map(l=> cardText(ctx, l.text, { ...l, color: l.gilt ? colors.soft : colors.main }));
+    if (emblem) blocks.unshift({ gap: 0, height: emblem.height, draw: y=> emblem.draw(ctx, SHARE_CARD_PX / 2, y + emblem.height / 2, palette) });
+    stackCardBlocks(blocks, top, bottom, 'center');
+  } });
+}
+const COVER_NAME = { font: CARD_SERIF, weight: 600, px: 76, minPx: 48, lineHeight: 1.15, maxHeight: 175, gap: 40 };
+const COVER_NOTE = { px: 36, minPx: 32, maxHeight: 94, gilt: true, gap: 14 };
+
+/* The badge window's own medal in gilt (see medalPath()). `mark` draws
+   what's on it, in the medal's 64-unit space. */
+function coverMedal(kind, height, mark){
+  return { height, draw(ctx, cx, cy, palette){
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.scale(height / 60, height / 60); // the medal itself is 60 of its 64 units
+    ctx.translate(-32, -32);
+    ctx.fillStyle = palette.gilt;
+    ctx.fill(new Path2D(medalPath(kind, MEDAL_BODY)));
+    ctx.strokeStyle = palette.giltInk;
+    ctx.globalAlpha = .55;
+    ctx.lineWidth = .8;
+    ctx.beginPath(); ctx.arc(32, 32, MEDAL_RIM, 0, Math.PI * 2); ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = palette.giltInk;
+    ctx.textAlign = 'center';
+    mark(ctx);
+    ctx.restore();
+  } };
+}
+function medalNumberMark(value){
+  const { text, size, y } = medalNumber(value);
+  return ctx=>{ ctx.font = `700 ${size}px ${CARD_SERIF}`; ctx.fillText(text, 32, y); };
+}
+function medalEmojiMark(emoji){
+  return ctx=>{ ctx.font = '24px sans-serif'; ctx.fillText(emoji, 32, 40.5); };
+}
+function medalBookMark(ctx){
+  ctx.translate(32 - 14, 32 - 14.5);
+  ctx.scale(28 / 24, 28 / 24);
+  ctx.lineWidth = 1.6; ctx.lineJoin = ctx.lineCap = 'round';
+  PLAN_BOOK_PATHS.forEach(d=> ctx.stroke(new Path2D(d)));
+}
+
+// `def` is a BADGE_DEFS entry, or { label, emoji } for a badge with no number.
+function buildBadgeShareCardBlob(def, earnedAt){
+  const emoji = def.emoji || (def.canUnearn ? '🏛️' : '');
+  const lines = [{ ...COVER_NAME, text: def.label }];
+  if (earnedAt) lines.push({ ...COVER_NOTE, text: `Earned ${new Date(earnedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` });
+  return buildCoverCardBlob({ emblem: coverMedal(emoji ? 'reading' : def.kind, 412, emoji ? medalEmojiMark(emoji) : medalNumberMark(def.threshold)), lines });
+}
+function buildStreakShareCardBlob({ count, totalDays }){
+  return buildCoverCardBlob({ emblem: coverMedal('streak', 470, medalNumberMark(count)), lines: [
+    { ...COVER_NAME, text: count === 1 ? 'day in a row' : 'days in a row' },
+    { ...COVER_NOTE, text: `${formatCount(totalDays)} day${totalDays === 1 ? '' : 's'} of study in all` }
+  ] });
+}
+function buildConferenceShareCardBlob(conf){
+  const [month, year] = conf.label.split(' ');
+  const big = { font: CARD_SERIF, weight: 700, px: 136, lineHeight: 1.05 };
+  return buildCoverCardBlob({ lines: [
+    { text: 'I finished', px: 40, weight: 500, gilt: true },
+    { ...big, text: month, gap: 20 },
+    { ...big, text: year },
+    { text: `All ${conf.total} General Conference talks`, px: 40, gap: 44 }
+  ] });
+}
+function buildPlanShareCardBlob({ name, desc, finished }){
+  return buildCoverCardBlob({ emblem: coverMedal('reading', 360, medalBookMark), lines: [
+    { ...COVER_NAME, text: name },
+    { ...COVER_NOTE, text: desc, px: 40, gilt: false, gap: 18 },
+    { ...COVER_NOTE, text: finished, gap: 8 }
+  ] });
+}
+// One gilt star for each year supported, in the same two-row cluster as My Badges.
 function buildSupporterShareCardBlob({ years, statusLine }){
-  return buildAchievementShareCardBlob({
-    title: 'Supporter', desc: statusLine, dateLine: '',
-    centerpiece(ctx, cx, topY, s){
-      const n = Math.max(1, years);
-      const starPx = 15*s;
-      const cols = n <= 2 ? n : Math.ceil(n / 2);
-      const totalWidth = cols * starPx * 0.82;
-      ctx.font = `${starPx}px sans-serif`;
-      for (let i = 0; i < n; i++){
-        const row = n <= 2 ? 0 : Math.floor(i / cols);
-        const col = n <= 2 ? i : i % cols;
-        const rowCols = (n <= 2) ? n : (row === 0 ? cols : n - cols);
-        const rowWidth = rowCols * starPx * 0.82;
-        const x = cx - rowWidth/2 + col * starPx * 0.82 + starPx*0.4;
-        const rowY = topY + 20*s + row * starPx * 1.1;
-        ctx.fillText('⭐', x, rowY);
+  const n = Math.max(1, years);
+  const perRow = n <= 2 ? n : Math.ceil(n / 2);
+  const rows = n <= 2 ? 1 : 2;
+  const radius = Math.min(n === 1 ? 170 : 120, CARD_WIDTH / perRow / 2.1);
+  const emblem = { height: rows * radius * 2, draw(ctx, cx, cy, palette){
+    ctx.fillStyle = palette.gilt;
+    for (let i = 0; i < n; i++){
+      const row = Math.floor(i / perRow);
+      const inRow = row ? n - perRow : perRow;
+      const x = cx + (i % perRow - (inRow - 1) / 2) * radius * 2.1;
+      const y = cy + (row - (rows - 1) / 2) * radius * 2 + radius * .08;
+      ctx.beginPath();
+      for (let p = 0; p < 10; p++){
+        const r = p % 2 ? radius * .42 : radius, angle = p * Math.PI / 5;
+        ctx.lineTo(x + r * Math.sin(angle), y - r * Math.cos(angle));
       }
-      const rows = n <= 2 ? 1 : 2;
-      return topY + 20*s + (rows - 1) * starPx * 1.1 + 6*s;
+      ctx.closePath(); ctx.fill();
     }
-  });
+  } };
+  return buildCoverCardBlob({ emblem, lines: [{ ...COVER_NAME, text: 'Supporter' }, { ...COVER_NOTE, text: statusLine }] });
 }
 
-function buildStreakShareCardBlob({ count, activeDays, windowDays }){
-  return buildAchievementShareCardBlob({
-    title: '', desc: `${activeDays} of the last ${windowDays} days active`, dateLine: '',
-    centerpiece(ctx, cx, topY, s){
-      ctx.font = `${36*s}px sans-serif`;
-      ctx.fillText('🔥', cx, topY + 36*s);
-      ctx.font = `700 ${46*s}px Lora, serif`;
-      ctx.fillStyle = readCardPalette().ink;
-      ctx.fillText(String(count), cx, topY + 36*s + 54*s);
-      ctx.font = `700 ${11*s}px Inter, sans-serif`;
-      ctx.fillStyle = readCardPalette().accentA;
-      ctx.fillText('DAY STREAK', cx, topY + 36*s + 54*s + 18*s);
-      return topY + 36*s + 54*s + 18*s + 4*s;
-    }
-  });
-}
-// Streak/badge cards draw their title inside centerpiece() when there's a
-// number to lead with instead — buildAchievementShareCardBlob still draws
-// the (empty) `title` line for the streak card, so its regular title slot
-// is deliberately left blank there and DAY STREAK/the count stand in for
-// it instead; the small vertical gap this leaves is intentional, not a
-// bug, matching the mockup's own centered spacing.
-
-/* Idea 71, extended — the "Your FindATalk" recap card. A genuinely
-   different layout from buildAchievementShareCardBlob() above: that one
-   is built for ONE centerpiece + one caption line, which four numbers at
-   once doesn't fit — this draws its own small grid instead, mirroring the
-   in-app .stat-grid's big-number-over-label look. Same masthead/footer/
-   palette-matching calls as every other card.
-   Deliberately only four numbers, the same ones the trophy panel already
-   gives the most visual weight — Unique Talks Read, current streak, Days
-   Active, and badge count. Most-Read Talk is left off on purpose: a
-   streak or a read count says how much someone studies, but a most-read
-   talk says what they're drawn to, which could be a sensitive subject —
-   not something to broadcast by default. Give Back/Support is left off
-   too, same rule every other share card already follows (nothing
-   app-functional rides along in a shared image). */
-function drawStatCell(ctx, x, y, w, h, palette, value, label){
-  const s = SHARE_CARD_SCALE;
-  ctx.strokeStyle = palette.line;
-  ctx.lineWidth = Math.max(1, s);
-  const r = 4*s;
-  ctx.beginPath();
-  ctx.moveTo(x+r, y); ctx.arcTo(x+w, y, x+w, y+h, r); ctx.arcTo(x+w, y+h, x, y+h, r);
-  ctx.arcTo(x, y+h, x, y, r); ctx.arcTo(x, y, x+w, y, r); ctx.closePath();
-  ctx.stroke();
-  ctx.textAlign = 'center';
-  ctx.fillStyle = palette.ink;
-  ctx.font = `700 ${22*s}px Lora, serif`;
-  ctx.fillText(ellipsizeCanvasText(ctx, String(value), w - 12*s), x + w/2, y + h*0.5);
-  ctx.fillStyle = palette.inkSoft;
-  ctx.font = `600 ${9.5*s}px Inter, sans-serif`;
-  ctx.fillText(label.toUpperCase(), x + w/2, y + h*0.5 + 22*s);
-}
-async function buildStatsShareCardBlob({ uniqueReads, streakCount, activeDays, windowDays, badgeCount }){
-  await ensureShareFontsReady();
-  const s = SHARE_CARD_SCALE;
-  const W = SHARE_CARD_PX, H = SHARE_CARD_PX;
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const palette = readCardPalette();
-
-  ctx.fillStyle = palette.paper;
-  ctx.fillRect(0, 0, W, H);
-
-  const padTop = 26*s, padSide = 28*s;
-  const mastBottom = drawCardMasthead(ctx, W, palette, padTop);
-
-  ctx.textAlign = 'center';
-  ctx.fillStyle = palette.accentA;
-  ctx.font = `700 ${11*s}px Inter, sans-serif`;
-  ctx.fillText('MY FINDATALK JOURNEY', W/2, mastBottom + 14*s);
-
-  const gridTop = mastBottom + 34*s;
-  const gap = 10*s;
-  const cellW = (W - padSide*2 - gap) / 2;
-  const cellH = 82*s;
-  const cells = [
-    [uniqueReads, 'Unique Talks Read'],
-    [streakCount, 'Day Streak'],
-    [`${activeDays}/${windowDays}`, 'Days Active'],
-    [badgeCount, 'Badges Earned']
-  ];
-  cells.forEach((c, i)=>{
-    const col = i % 2, row = Math.floor(i/2);
-    const x = padSide + col*(cellW+gap);
-    const y = gridTop + row*(cellH+gap);
-    drawStatCell(ctx, x, y, cellW, cellH, palette, c[0], c[1]);
-  });
-
-  drawCardFooterUrl(ctx, W, H, palette);
-  return canvasToPngBlob(canvas);
+/* The "Your FindATalk" recap. Most-Read Talk is left off on purpose: a
+   read count says how much someone studies, but a most-read talk says what
+   they're drawn to, which could be sensitive — not something to broadcast
+   by default. Give Back is left off too, like every other card. */
+function buildStatsShareCardBlob({ read, total, conferences, badges, streak, totalDays }){
+  const s = n=> n === 1 ? '' : 's';
+  return drawShareCard({ content({ ctx, palette, colors, top, bottom }){
+    const bar = { gap: 40, height: 20, draw(y){
+      const pill = (width, color, r = 10)=>{
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.arc(CARD_LEFT + 10, y + 10, r, Math.PI / 2, Math.PI * 1.5);
+        ctx.arc(CARD_LEFT + Math.max(width, 20) - 10, y + 10, r, -Math.PI / 2, Math.PI / 2);
+        ctx.closePath(); ctx.fill();
+      };
+      pill(CARD_WIDTH, palette.line); // outline, then track: the same look as the app's own bar
+      pill(CARD_WIDTH, palette.tint, 8);
+      if (read) pill(CARD_WIDTH * Math.min(read / total, 1), palette.brass);
+    } };
+    stackCardBlocks([
+      cardText(ctx, formatCount(read), { font: CARD_SERIF, weight: 700, px: 208, lineHeight: 1, color: palette.burgundy }),
+      cardText(ctx, `conference talk${s(read)} read`, { weight: 600, px: 42, color: colors.main, gap: 12 }),
+      bar,
+      cardStatPair(ctx, [
+        conferences ? [formatCount(conferences), `conference${s(conferences)} finished`] : [formatCount(badges), `badge${s(badges)} earned`],
+        streak ? [formatCount(streak), `day${s(streak)} in a row`] : [formatCount(totalDays), `day${s(totalDays)} studied`]
+      ], colors, 52)
+    ], top, bottom, 'left');
+  } });
 }
 
-// Idea 81 — "Share my year" card: the year's two numbers, same masthead/
-// palette/footer as the stats recap card above. Numbers only, never which
-// talks. "128+" marks a floor (the year read dates began being recorded).
-async function buildYearShareCardBlob({ year, talks, days, talksPartial }){
-  await ensureShareFontsReady();
-  const s = SHARE_CARD_SCALE;
-  const W = SHARE_CARD_PX, H = SHARE_CARD_PX;
-  const canvas = document.createElement('canvas');
-  canvas.width = W; canvas.height = H;
-  const ctx = canvas.getContext('2d');
-  const palette = readCardPalette();
-  ctx.fillStyle = palette.paper;
-  ctx.fillRect(0, 0, W, H);
-  const padTop = 26*s, padSide = 28*s;
-  const mastBottom = drawCardMasthead(ctx, W, palette, padTop);
-  // The label + two cells are centered in the space between the masthead
-  // and the footer url, rather than hugging the masthead.
-  const gap = 10*s;
-  const cellW = (W - padSide*2 - gap) / 2;
-  const cellH = 110*s;
-  const labelToGrid = 26*s;
-  const blockH = labelToGrid + cellH;
-  const areaTop = mastBottom, areaBottom = H - 44*s;
-  const labelY = areaTop + (areaBottom - areaTop - blockH) / 2;
-  ctx.textAlign = 'center';
-  ctx.fillStyle = palette.accentA;
-  ctx.font = `700 ${11*s}px Inter, sans-serif`;
-  ctx.fillText(`MY ${year} JOURNEY`, W/2, labelY);
-  const gridTop = labelY + labelToGrid;
-  drawStatCell(ctx, padSide, gridTop, cellW, cellH, palette, talksPartial ? `${talks}+` : talks, 'Talks Read');
-  drawStatCell(ctx, padSide + cellW + gap, gridTop, cellW, cellH, palette, days, 'Days Studied');
-  drawCardFooterUrl(ctx, W, H, palette);
-  return canvasToPngBlob(canvas);
+// Idea 81 — "Share my year". Numbers only, never which talks. "290+" marks
+// a floor (the year read dates began being recorded).
+function buildYearShareCardBlob({ year, talks, days, talksPartial }){
+  return drawShareCard({ cover: true, content({ ctx, colors, top, bottom }){
+    stackCardBlocks([
+      cardText(ctx, 'My year of study', { weight: 500, px: 42, color: colors.soft }),
+      cardText(ctx, String(year), { font: CARD_SERIF, weight: 700, px: 284, lineHeight: 1.02, color: colors.main }),
+      cardStatPair(ctx, [
+        [formatCount(talks) + (talksPartial ? '+' : ''), `talk${talks === 1 && !talksPartial ? '' : 's'} read`],
+        [formatCount(days), `day${days === 1 ? '' : 's'} studied`]
+      ], colors, 60)
+    ], top, bottom, 'left');
+  } });
 }
 
 /* ---------------- idea 71 — share compose modal ----------------
@@ -15064,7 +15000,7 @@ streakShareBtn.addEventListener('click', async ()=>{
   const text = streak.count === 1
     ? `I just started a streak on FindATalk! 🔥 ${FINDATALK_URL}`
     : `I'm on a ${streak.count}-day streak on FindATalk! 🔥 ${FINDATALK_URL}`;
-  const imageBlob = await buildStreakShareCardBlob({ count: streak.count, activeDays: streak.activeDays.length, windowDays: ACTIVE_DAYS_WINDOW });
+  const imageBlob = await buildStreakShareCardBlob({ count: streak.count, totalDays: badgeFacts().days });
   await shareText(text, streakShareBtn, imageBlob);
 });
 
@@ -16863,7 +16799,8 @@ function handleNotificationTap(notificationId){
 const planOverlay = document.getElementById('planModalOverlay');
 let planModalListId = null;
 let planModalMode = 'date';
-const PLAN_BOOK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5.5C5.5 4.5 8.5 4.5 12 6c3.5-1.5 6.5-1.5 9-.5V19c-2.5-1-5.5-1-9 .5-3.5-1.5-6.5-1.5-9-.5z"/><path d="M12 6v13.5"/></svg>';
+const PLAN_BOOK_PATHS = ['M3 5.5C5.5 4.5 8.5 4.5 12 6c3.5-1.5 6.5-1.5 9-.5V19c-2.5-1-5.5-1-9 .5-3.5-1.5-6.5-1.5-9-.5z', 'M12 6v13.5']; // also on the share card's medal
+const PLAN_BOOK_SVG = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">${PLAN_BOOK_PATHS.map(d=> `<path d="${d}"/>`).join('')}</svg>`;
 const PLAN_CHECK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 function planListName(planId){
   const live = livePlanList(planId);
@@ -17109,31 +17046,12 @@ function startLivePlanAgain(planId){
   const next = { ...plan, startedAt: today, finishBy: plan.mode === 'date' ? planAddDays(today, span) : null };
   saveLivePlan(planId, livePlanPayload(next, today, planListKeys(planId).length), true);
 }
-// A brass medal with an open book, drawn on the share card.
-function drawPlanMedal(ctx, cx, topY, s){
-  const palette = readCardPalette();
-  const r = 34 * s, cy = topY + r;
-  ctx.fillStyle = palette.accentA;
-  ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-  ctx.strokeStyle = palette.paper; ctx.lineWidth = 2 * s; ctx.globalAlpha = .45;
-  ctx.beginPath(); ctx.arc(cx, cy, r - 5 * s, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1;
-  ctx.lineWidth = 3 * s; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-  [-1, 1].forEach(side=>{
-    ctx.beginPath();
-    ctx.moveTo(cx, cy - 9 * s);
-    ctx.quadraticCurveTo(cx + side * 9 * s, cy - 15 * s, cx + side * 19 * s, cy - 11 * s);
-    ctx.lineTo(cx + side * 19 * s, cy + 12 * s);
-    ctx.quadraticCurveTo(cx + side * 9 * s, cy + 8 * s, cx, cy + 15 * s);
-    ctx.closePath(); ctx.stroke();
-  });
-  return topY + 2 * r + 8 * s;
-}
 async function sharePlanBadge(badge, btnEl){
   const dur = planDurationText(badge.startedAt, badge.finishedAt);
   const [y, m, d] = badge.finishedAt.split('-').map(Number);
-  const finishedLong = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const finishedLong = new Date(y, m - 1, d).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
   const desc = `${badge.talkCount} General Conference talk${badge.talkCount === 1 ? '' : 's'} in ${dur}`;
-  const imageBlob = await buildAchievementShareCardBlob({ title: badge.name, desc, dateLine: `Finished ${finishedLong}`, centerpiece: drawPlanMedal });
+  const imageBlob = await buildPlanShareCardBlob({ name: badge.name, desc: `${badge.talkCount} talk${badge.talkCount === 1 ? '' : 's'} in ${dur}`, finished: `Finished ${finishedLong}` });
   openShareComposeModal({
     title: 'Share Your Plan', totd: false,
     previewTitle: badge.name, previewSubtitle: desc,
@@ -20329,37 +20247,41 @@ document.getElementById('badgesModalList').addEventListener('click', async (e)=>
   const def = isCelestial ? null : BADGE_DEFS.find(d=> d.id === btn.dataset.badgeId);
   const label = isCelestial ? 'Think Celestial!' : (def || {}).label;
   if (!label) return;
-  const icon = isCelestial ? '☀️' : '🏅';
-  const desc = isCelestial ? 'Not everyone finds this one' : def.desc;
   const earnedAt = badgeEarnedDate(btn.dataset.badgeId); // null when the date isn't known: the card just leaves that line off
-  const imageBlob = await buildBadgeShareCardBlob({ icon, title: label, desc, earnedAt });
+  const imageBlob = await buildBadgeShareCardBlob(isCelestial ? { label, emoji: '☀️' } : def, earnedAt);
   shareText(`I just earned the "${label}" badge on FindATalk! 🎉 ${FINDATALK_URL}`, btn, imageBlob);
 });
 
-/* Idea 71, extended — share the trophy panel's four headline numbers as
-   one recap card. Same single-tap pattern as the badge/streak/Supporter
-   shares above (no compose-modal review step — that was deliberately
-   scoped to talk shares only), wired here rather than near
-   renderTrophyPreview() for the same reason as the badge listener just
-   above: shareText()/performShare() only exist inside initApp()'s
-   closure. Reads the same source data renderTrophyPreview() does,
-   recomputed fresh rather than scraped from the DOM, so it can't drift
-   from whatever toggle state (remaining/longest) happens to be showing —
-   always all talks read + current streak, matching the card's own
-   fixed labels. */
+/* Share Your FindATalk as one recap card. Single tap, no compose step, like
+   the badge/streak/Supporter shares above. Recomputed fresh rather than
+   scraped from the DOM, so it can't drift from whichever side of a flip
+   (left to read, longest streak) happens to be showing. */
 document.getElementById('trophyShareBtn').addEventListener('click', async (e)=>{
   const btn = e.currentTarget;
-  const streak = loadStreak();
-  const badgeCount = Object.keys(earnedBadges).length;
-  const talksRead = readingCounts().all; // idea 98 — same number as the panel's All Your Reading
+  const { conference: read, conferenceTotal: total } = readingCounts();
+  const streak = loadStreak().count;
   const imageBlob = await buildStatsShareCardBlob({
-    uniqueReads: talksRead,
-    streakCount: streak.count,
-    activeDays: streak.activeDays.length,
-    windowDays: ACTIVE_DAYS_WINDOW,
-    badgeCount
+    read, total, streak,
+    conferences: conferenceProgress().filter(c=> !c.left).length,
+    badges: Object.keys(earnedBadges).length,
+    totalDays: badgeFacts().days
   });
-  shareText(`My FindATalk journey so far — ${talksRead} talks read, ${streak.count}-day streak. 📖 ${FINDATALK_URL}`, btn, imageBlob);
+  const streakText = streak ? `, ${formatCount(streak)} day${streak === 1 ? '' : 's'} in a row` : '';
+  shareText(`My FindATalk journey so far: ${formatCount(read)} conference talk${read === 1 ? '' : 's'} read${streakText}. 📖 ${FINDATALK_URL}`, btn, imageBlob);
+});
+
+/* Idea 100 — share a finished conference, from its celebration (which only
+   ever appears just after finishing) or from its page any time later. */
+async function shareConference(key, btn, justNow){
+  const conf = conferenceProgress().find(c=> c.key === key);
+  if (!conf || conf.left) return;
+  const imageBlob = await buildConferenceShareCardBlob(conf);
+  shareText(`I ${justNow ? 'just ' : ''}finished every talk from ${conf.label} General Conference! 🎉 ${FINDATALK_URL}`, btn, imageBlob);
+}
+document.getElementById('badgeCelebrationShareBtn').addEventListener('click', (e)=> shareConference(e.currentTarget.dataset.conference, e.currentTarget, true));
+document.getElementById('conferencesModalBody').addEventListener('click', (e)=>{
+  const btn = e.target.closest('[data-share-conference]');
+  if (btn) shareConference(btn.dataset.shareConference, btn, false);
 });
 
 // Idea 81 — "Share my year" in the year-end reveal. Wired here for the

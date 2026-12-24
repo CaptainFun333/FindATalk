@@ -317,6 +317,12 @@ served live at findatalk.com; this one should never be public.
 
 ## Sharing a generated file (Capacitor Share vs. Web Share API)
 
+- **`document.fonts.ready` doesn't mean a canvas can use a web font.** A face
+  the page hasn't rendered yet never starts loading, so `ready` resolves and
+  the canvas silently draws a fallback. Share cards ask for each face by name
+  with `document.fonts.load()` (`ensureShareFontsReady()`); add any new
+  weight or style a card uses to `CARD_FONT_FACES`.
+
 - **Capacitor's native `Share` plugin has no `files` array parameter at
   all** — unlike the Web Share API, it only ever takes a `url` pointing at
   a real on-device file path. To attach a generated image (or any other
