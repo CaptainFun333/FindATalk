@@ -15106,8 +15106,11 @@ async function performShare({title, text, imageBlob}, btnEl){
         const fileUri = await writeShareImageToCache(cap, imageBlob, filename);
         await NativeShare.share({ title, text, url: fileUri, dialogTitle: 'Share' });
         return;
-      } catch(err){ /* fall through to the text-only native share below — a
-        failed image write/share shouldn't block the share entirely */ }
+      } catch(err){
+        if (/cancel/i.test((err && err.message) || '')) return; // closing the share sheet rejects too ("Share canceled") — don't open a second one
+        /* otherwise fall through to the text-only native share below — a
+        failed image write/share shouldn't block the share entirely */
+      }
     }
     try {
       await NativeShare.share({ title, text, dialogTitle: 'Share' });

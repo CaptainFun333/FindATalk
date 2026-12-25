@@ -536,6 +536,19 @@ served live at findatalk.com; this one should never be public.
 
 ## Android widget / Doze
 
+- **A widget update doesn't start from a fresh layout.** The launcher
+  applies new `RemoteViews` onto the view already on screen when the
+  layout is the same, so text and visibility set by one branch of
+  `updateWidget()` stay until something sets them back. Through 1.8.6 the
+  conference question stayed up on the Monday after conference, and a "My
+  Talk of the Day" label stayed on everyone's talk. `updateWidget()` now
+  resets the eyebrow and visibilities first; anything new that a branch
+  changes needs a reset there too.
+- **Testing the widget on an emulator:** `am force-stop` cancels the
+  widget's tap (recent Android, every app), so it looks broken; use HOME
+  then `am kill` to test a cold-start tap. The shell can't set the clock on
+  a Play Store image; use Settings > Date & time.
+
 - **`ACTION_DEVICE_IDLE_MODE_CHANGED` (Doze enter/exit) is broadcast with
   `FLAG_RECEIVER_REGISTERED_ONLY`** — a hard platform rule, not an OEM
   quirk — meaning it can *never* reach a manifest-declared
@@ -787,6 +800,11 @@ Unreads sync through `readUpdatedAt` (a timestamp per key, same `mergeTimestampe
 Gotcha: `refreshCount()` → `resetListPaging()` clears `listSelection` (and the CFM equivalent) without unticking the boxes, so any action that calls `onNeedRefreshCount` leaves ticked boxes with an empty selection. The bulk Mark Read handlers call the bar's own clear function afterwards for that reason.
 
 ## Devotional sources (idea 93)
+
+- **`TALKS` is conference-only; anything that looks up a talk someone
+  opened needs `DEVO_TALKS` too.** `loadPendingRead()` searched only
+  `TALKS` through 1.8.6, so a devotional or magazine read was silently
+  dropped if the app was killed while the person was away reading.
 
 - Data: `docs/data.json` has `devotionals` (`[title, speaker, year, month, key, sourceId, sitePath]`) and `devotionalSources`. `node scripts/gather-devotionals.js <cache-dir>` lists every devotional (titles/speakers only). **Don't use its merge mode (`... docs/data.json`) on live data:** it rewrites the array in sorted order, which breaks the append-only rule below. `scripts/watch-new-talks.js` appends only the new rows. Keys are `year|month|<source>.<slug>`, which passes the server's `cleanTalkKey` regex.
 - Month `00` means "year only" (older Young Adult bundles). Christmas is stored as month 12 even though its URL path says 11 — always open `talk[6]`, never rebuild the URL.

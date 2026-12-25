@@ -27,6 +27,8 @@ this updated.
 ### Fixed
 - Reading a devotional or magazine article now counts even if your phone closes FindATalk while you're reading. Before, that read and its streak day could be lost. (Website live immediately; the app needs a new build.)
 - On phones, the filter menus no longer run slightly past the edge of their box. (Website live immediately; the app needs a new build.)
+- Closing the share screen without sharing no longer opens a second one. (iPhone, iPad and Android apps; needs the new build.)
+- On Android, the home-screen widget goes back to the Talk of the Day after General Conference weekend, instead of possibly still showing the conference question. (Android only; needs the new build.)
 - Restoring a backup no longer sets off badge celebrations for reading you'd already done. (Website live immediately; the app needs a new build.)
 
 ## [1.8.6] — 2026-12-16

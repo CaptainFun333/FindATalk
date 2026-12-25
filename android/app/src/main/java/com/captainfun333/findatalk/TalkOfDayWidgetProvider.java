@@ -241,6 +241,16 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
 
         String[] myPick = myTalkOfTheDay(context);
 
+        // The launcher applies each update onto the widget already on
+        // screen, so anything a branch below changes stays changed until it
+        // is set back. Start every update from the layout's own defaults,
+        // or a "My Talk of the Day" label or the conference question
+        // outlives its day.
+        views.setTextViewText(R.id.widget_eyebrow, context.getString(R.string.widget_eyebrow));
+        views.setViewVisibility(R.id.widget_title, android.view.View.VISIBLE);
+        views.setViewVisibility(R.id.widget_speaker, android.view.View.VISIBLE);
+        views.setViewVisibility(R.id.widget_conference_question, android.view.View.GONE);
+
         String streakText = streakText(context);
         if (streakText != null) {
             views.setTextViewText(R.id.widget_streak, streakText);
