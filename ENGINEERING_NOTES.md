@@ -445,13 +445,16 @@ served live at findatalk.com; this one should never be public.
   change, rather than two separate one-off fixes (Android's back button
   was solvable directly, via Capacitor's already-integrated `App` plugin
   `backButton` listener — no new native dependency needed).
-- **All ~105 font-size declarations in `docs/index.html` are hardcoded
-  `px`, with no `rem`/`em`/root-scaling anywhere** — iOS Dynamic Type and
-  Android's system text-size setting currently have zero effect inside
-  the WebView. Pinch-to-zoom is a partial workaround on Android but does
-  not work in the iOS simulator. Any future "text size" feature needs the
-  px→rem conversion done first (mechanical: px÷16) before a single root
-  multiplier can work.
+- **System text size reaches the Android app but not the iPhone app.**
+  Every `font-size` in `docs/index.html` is `px`. Android's WebView
+  multiplies even `px` text by the system font size (seen at 1.5x and
+  2x), while buttons and boxes keep their size, so text runs into them.
+  WKWebView ignores Dynamic Type for `px` (default and the largest
+  accessibility size render the same). What does change the iPhone app is
+  Display Zoom > Larger Text, which makes the screen narrower (320px on
+  many iPhones). Test layouts at 320px and at Android 1.5x or more. A Text Size
+  setting (idea 64) needs px to rem first, and on Android must not
+  multiply on top of the system scale.
 - **A pill button row can "fit" by total width and still visibly wrap
   each button's own text into two lines** (idea 78, adding a third
   button to `.sort-toggle`/`.list-size-options` rows): with no
