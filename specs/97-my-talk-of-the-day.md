@@ -64,8 +64,8 @@ A Settings choice decides which one the home-screen widget and Siri show.
   recorded in My history (append-only, like `totdHistory`). Changing
   filters re-decides **today only**; past days never change.
 - **"Prefer talks I haven't read"** (switch in the sheet, on by default):
-  if the cycle's pick for a day is already read, pick instead (seeded by
-  day + filter signature) among the unread talks in the pool. When every
+  if the cycle's pick for a day is already read, take the first unread talk
+  in a second shuffled order (seeded by day + filter signature). When every
   talk in the pool is read, ignore the preference. Small repeats are
   acceptable here; document that in a comment.
 - **Pool size:** live count in the sheet ("79 talks match. That's about
@@ -124,7 +124,9 @@ Talk of the Day; choosing My before setup opens the sheet), and a
 
 My Talks settings (`filters`, `preferUnread`, `startedAt`, `updatedAt`)
 go into `exportBackupData()` / `mergeBackupData()` (last write wins by
-`updatedAt`), so every signed-in device draws the same talk. The Home
+`updatedAt`), so every signed-in device draws the same talk. Today's pick
+syncs too (`myTotdToday`; the earliest pick wins), because devices can
+differ on what's been read. The Home
 toggle and the widget/Siri choice stay per device. History stays per
 device.
 

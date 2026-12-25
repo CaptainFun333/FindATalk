@@ -13397,9 +13397,11 @@ function buildConferenceCard(){
      updatedAt}. Synced through exportBackupData()/mergeBackupData(), last
      write wins by updatedAt, so every signed-in device draws the same talk.
    - MY_TOTD_HISTORY_KEY: date -> talkKey, append-only like totdHistory
-     (per device, not in the backup). Only today's entry is ever rewritten,
-     and only when the filters change (MY_TOTD_TODAY_KEY remembers which
-     filters today's pick was decided under).
+     (per device, not in the backup). Only today's entry is ever rewritten:
+     when the filters change, or when another device decided today first.
+   - MY_TOTD_TODAY_KEY: {date, sig, key, at} — today's pick, the filters it
+     was decided under and when. Synced, so devices whose reads differ still
+     settle on one talk: the earliest decision wins.
    - MY_TOTD_MAP_KEY: the last 30-day map mirrored to the widgets, kept so
      the calendar can show what the widget showed on days the app wasn't
      opened.
@@ -13498,7 +13500,9 @@ function myCyclePick(sorted, dayNumber, sigHash){
 }
 /* The algorithm's pick for one date (no history involved). With "Prefer
    talks I haven't read" on, a cycle pick that's already read is swapped for
-   one of the unread talks in the pool, seeded by day + filters. That swap
+   the first unread talk in that day's own shuffled order. Walking an order,
+   not indexing into the unread list, keeps two devices on the same talk even
+   when one hasn't heard about a read yet. That swap
    sits outside the no-repeat cycle, so an unread talk can occasionally come
    up on two nearby days (or be skipped later by the cycle) — an accepted
    trade-off for a small, simple rule. With every talk read, the preference
@@ -13509,8 +13513,9 @@ function myPickForDate(d, settings, pool){
   const day = localDayNumber(d);
   let pick = myCyclePick(pool, day, sigHash);
   if (settings.preferUnread && isRead(pick)){
-    const unread = pool.filter(t=> !isRead(t));
-    if (unread.length) pick = unread[splitmix32((day ^ sigHash ^ 0x6d790a97) >>> 0) % unread.length];
+    const order = seededShuffledIndices(pool.length, splitmix32((day ^ sigHash ^ 0x6d790a97) >>> 0));
+    const firstUnread = order.find(i=> !isRead(pool[i]));
+    if (firstUnread !== undefined) pick = pool[firstUnread];
   }
   return pick;
 }
@@ -13568,8 +13573,9 @@ function myTodayPick(now = new Date()){
   if (!pick) return null;
   myTotdHistory[today] = talkKey(pick);
   writeStoredJson(MY_TOTD_HISTORY_KEY, myTotdHistory);
-  myTotdToday = {date: today, sig};
+  myTotdToday = {date: today, sig, key: talkKey(pick), at: Date.now()};
   writeStoredJson(MY_TOTD_TODAY_KEY, myTotdToday);
+  if (onLocalDataChanged) onLocalDataChanged(); // today's pick is synced, see mergeMyTotdToday()
   return pick;
 }
 /* Days the app wasn't opened: the widget showed the precomputed map's
@@ -13873,6 +13879,41 @@ function mergeMyTotdData(incoming){
   myTotd = theirs;
   try { localStorage.setItem(MY_TOTD_KEY, JSON.stringify(myTotd)); } catch(err){ /* not fatal */ }
   return true;
+}
+// Today's pick as another device decided it. Runs after mergeMyTotdData(),
+// since it only counts when both sides have the same filters.
+function mergeMyTotdToday(theirs){
+  const now = new Date(), today = localDateSeed(now);
+  if (!myTotd || !theirs || theirs.date !== today || typeof theirs.at !== 'number' || !TALKS_BY_KEY[theirs.key]) return false;
+  if (theirs.sig !== myTotdDecisionSig(myTotd) || isSharedTotdDay(now)) return false;
+  const mine = myTotdToday && myTotdToday.date === today && myTotdToday.sig === theirs.sig ? myTotdToday : null;
+  if (mine && mine.at <= theirs.at) return false;
+  myTotdToday = {date: today, sig: theirs.sig, key: theirs.key, at: theirs.at};
+  writeStoredJson(MY_TOTD_TODAY_KEY, myTotdToday);
+  const changed = myTotdHistory[today] !== theirs.key;
+  myTotdHistory[today] = theirs.key;
+  writeStoredJson(MY_TOTD_HISTORY_KEY, myTotdHistory);
+  return changed;
+}
+// What goes in the backup and the cloud. A device with nothing set up leaves
+// the keys out: a null would replace what another device saved.
+function exportMyTotd(){
+  if (!myTotd) return {};
+  const out = {myTotd: JSON.parse(JSON.stringify(myTotd))};
+  if (myTotdToday && myTotdToday.key && myTotdToday.date === localDateSeed() && myTotdToday.sig === myTotdDecisionSig(myTotd)) out.myTotdToday = {...myTotdToday};
+  return out;
+}
+/* True when the cloud's copy is behind this device's, so it should be pushed.
+   A cloud pick dated later than today here (another time zone) never counts,
+   or two devices would keep overwriting each other. */
+function myTotdAheadOfCloud(cloud){
+  const mine = exportMyTotd();
+  if (!mine.myTotd) return false;
+  const theirs = normalizeMyTotd(cloud.myTotd);
+  if (!theirs || theirs.updatedAt < mine.myTotd.updatedAt) return true;
+  const a = mine.myTotdToday, b = cloud.myTotdToday;
+  if (!a) return false;
+  return !b || b.date < a.date || (b.date === a.date && b.sig === a.sig && b.at > a.at);
 }
 /* Backgrounding the native app doesn't reload the WebView — Android (and
    iOS) just suspend it, so whatever was on screen at last launch stays
@@ -15913,6 +15954,7 @@ function renderNavBars(currentZone){
 // (Home needs none — it's always current) — shared by the nav-bar click
 // handler and the swipe-gesture handler below so the two never drift apart.
 function goToNavZone(zone){
+  closeMyTotdSheet(); // a notification or shared link can land here while it's open (idea 97)
   if (zone==='recent') renderRecentPage();
   else if (zone==='favorites') renderFavoritesPage();
   else if (zone==='notes') renderNotesPage();
@@ -16075,7 +16117,9 @@ window.goToHomeScreen = function goToHomeScreen(){
   // Idea 97 — the My Talk of the Day sheet holds Home's filter grid while
   // open; close it properly so the grid goes back first.
   if (typeof closeMyTotdSheet === 'function') closeMyTotdSheet();
-  document.querySelectorAll('.modal-overlay').forEach(el=> el.hidden = true);
+  // A celebration stays up: a read is often credited in the same moment the
+  // widget opens the app, and this used to hide it before it was seen.
+  document.querySelectorAll('.modal-overlay:not(#badgeCelebrationModalOverlay)').forEach(el=> el.hidden = true);
   resultZone.style.display = 'none';
   listZone.style.display = 'none';
   showZone('home');
@@ -17533,7 +17577,9 @@ document.addEventListener('keydown', (e)=>{
    list, and if so, show it." */
 function checkForSharedListLink(urlString){
   const parsed = parseSharedListFromUrl(urlString);
-  if (parsed) openSharedListModal(parsed);
+  if (!parsed) return;
+  closeMyTotdSheet(); // it stacks above every other window
+  openSharedListModal(parsed);
 }
 
 /* Single-talk counterpart of parseSharedListFromUrl() — looks up the
@@ -17607,6 +17653,7 @@ function revealSharedTicket(){
    declaration), so [0] is exactly right. */
 function openNewestConferenceResults(){
   if (!allConfs.length) return;
+  closeMyTotdSheet(); // before touching filterState, which is the sheet's draft while it's open (idea 97)
   Object.keys(DIM_CONFIG).forEach(dim=>{ filterState[dim] = []; });
   filterState.query = '';
   filterState.citeQuery = '';
@@ -18683,10 +18730,10 @@ function exportBackupData(){
     notes: noteMap,
     noteUpdatedAt: {...noteUpdatedAt},
     streak: loadStreak(),
-    // Idea 97 — My Talk of the Day setup (filters, preferUnread, startedAt,
-    // updatedAt), so every signed-in device draws the same talk. The Home
-    // toggle, the widget choice and My history stay per device.
-    myTotd: myTotd ? JSON.parse(JSON.stringify(myTotd)) : null
+    // Idea 97 — My Talk of the Day setup and today's pick, so every
+    // signed-in device draws the same talk. The Home toggle, the widget
+    // choice and My history stay per device.
+    ...exportMyTotd()
   };
 }
 /* Writes the backup to a file. Three paths, tried in order:
@@ -19200,7 +19247,10 @@ function mergeBackupData(data){
   // Idea 97 — My Talk of the Day setup, last write wins by updatedAt. Not
   // re-saved through saveMyTotd() (no cloud push of what just came down).
   let myTotdChanged = false;
-  try { myTotdChanged = mergeMyTotdData(data.myTotd); }
+  try {
+    myTotdChanged = mergeMyTotdData(data.myTotd);
+    myTotdChanged = mergeMyTotdToday(data.myTotdToday) || myTotdChanged;
+  }
   catch(err){ console.error('[cloud sync] My Talk of the Day merge failed — other sections still ran', err); }
   if (favoritesChanged) saveFavorites();
   if (addedRead) saveRead();
@@ -19359,9 +19409,11 @@ onIncrementGlobalReadCounter = function(){
     .catch(err=> console.error('[idea 68] global read counter increment failed', err));
 };
 
+let retriedAfterFailedPull = false;
 async function pushLocalDataToCloud(){
   if (!cloudSyncUid) return;
   const uid = cloudSyncUid;
+  let pulled = false;
   // Pull and merge the latest cloud state before every push, not just the
   // first one after sign-in — protects against a push built from a stale
   // local snapshot racing another device's own push (e.g. it favorited
@@ -19387,6 +19439,7 @@ async function pushLocalDataToCloud(){
   try {
     const snap = await cloudGetDoc(cloudDocRef(uid));
     if (uid !== cloudSyncUid) return; // signed out / switched accounts mid-await
+    pulled = true;
     if (snap.exists) applyCloudMergeAndRefresh(snap.data);
   } catch(err){
     console.error('[cloud sync] pre-push pull failed', err);
@@ -19394,6 +19447,10 @@ async function pushLocalDataToCloud(){
     // rather than blocking this edit from ever reaching the cloud.
   }
   const data = exportBackupData();
+  // My Talk of the Day is last write wins, not a union, so an unmerged copy
+  // could replace a newer one (an offline write is queued and sent later).
+  // It waits for the retry below.
+  if (!pulled){ delete data.myTotd; delete data.myTotdToday; }
   const json = JSON.stringify(data);
   if (json === lastPushedJSON) return; // nothing actually changed since the last push
   try {
@@ -19404,6 +19461,10 @@ async function pushLocalDataToCloud(){
     // skip every future attempt at the exact same data and it would never
     // actually retry, silently leaving the cloud doc missing/stale forever.
     lastPushedJSON = json;
+    // The write landed, so we're online again: once more with a real merge.
+    // Only one retry in a row, in case reads fail while writes don't.
+    if (pulled) retriedAfterFailedPull = false;
+    else if (!retriedAfterFailedPull){ retriedAfterFailedPull = true; scheduleCloudPush(); }
   }
   catch(err){
     console.error('[cloud sync] push failed', err);
@@ -19531,6 +19592,7 @@ function startCloudSync(uid){
       const json = JSON.stringify(snap.data);
       if (json === lastPushedJSON) return; // matches what we just pushed — nothing new actually arrived
       applyCloudMergeAndRefresh(snap.data);
+      if (myTotdAheadOfCloud(snap.data)) scheduleCloudPush(); // idea 97
     }, (err)=>{
       // onSnapshot's error callback — distinct from the try/catch above,
       // and previously entirely unhandled: a denied/broken listener failed
@@ -20687,7 +20749,9 @@ async function openLiveJoinFlow(code){
 function checkForLiveJoinLink(urlString){
   let code = null;
   try { code = new URL(urlString).searchParams.get('joinList'); } catch(err){ return; }
-  if (code) openLiveJoinFlow(code.trim());
+  if (!code) return;
+  closeMyTotdSheet(); // it stacks above every other window
+  openLiveJoinFlow(code.trim());
 }
 document.getElementById('liveJoinSignInBtn').addEventListener('click', ()=>{
   // Keeps liveJoinCode so signing in resumes the join (see onCloudUserChanged).
@@ -21318,8 +21382,8 @@ if (window.location.search){
 }
 const cap = window.Capacitor;
 if (cap && cap.isNativePlatform && cap.isNativePlatform() && cap.Plugins && cap.Plugins.App){
-  // Idea 97 — the iOS widget opens com.captainfun333.findatalk://my-talk
-  // when it's showing a My Talk of the Day, so the app lands on it.
+  // Idea 97 — the widgets and Siri open com.captainfun333.findatalk://my-talk
+  // when they're showing a My Talk of the Day, so the app lands on it.
   const checkForMyTalkLink = (url)=>{
     if (/^com\.captainfun333\.findatalk:\/\/my-talk/.test(url) && window.showMyTalkOfTheDay) window.showMyTalkOfTheDay();
   };

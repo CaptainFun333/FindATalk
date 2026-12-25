@@ -11,7 +11,7 @@ this updated.
 ## [Unreleased]
 
 ### Added
-- **My Talk of the Day**: a second daily talk drawn only from the speakers, callings, conferences and topics you choose. Switch between **Talk of the Day** and **My Talks** right under the card on Home, set your filters once (with an option to prefer talks you haven't read yet), and see your past picks in **My Talks History**. On Easter, Christmas, General Conference weekend and the other special days, everyone still reads the same talk. Your choice syncs across your devices when you're signed in, and in the app you can pick which one your widget and Siri show. (Website live immediately; the iPhone, iPad and Android apps, including their widgets and Siri, need new builds.)
+- **My Talk of the Day**: a second daily talk drawn only from the speakers, callings, conferences and topics you choose. Switch between **Talk of the Day** and **My Talks** right under the card on Home, set your filters once (with an option to prefer talks you haven't read yet), and see your past picks in **My Talks History**. On Easter, Christmas, General Conference weekend and the other special days, everyone still reads the same talk. Your filters and each day's pick sync across your devices when you're signed in, and in the app you can pick which one your widget and Siri show. (Website live immediately; the iPhone, iPad and Android apps, including their widgets and Siri, need new builds.)
 - **Conferences Completed** in Your FindATalk: see how many General Conferences you've read every talk of, which ones you're closest to finishing, and exactly which talks are left. (Website live immediately; the app needs a new build.)
 - Many more badges, so the next one is never far off. Talks Read and Days in a Row have new steps in between, and there's a new kind, **Total Days**, which counts every day you've studied and never resets. You'll already have any you've passed. (Website live immediately; the app needs a new build.)
 - Finishing every talk in a conference now gets a little celebration, and you can share it, then or later from that conference's page. (Website live immediately; the app needs a new build.)
@@ -25,6 +25,7 @@ this updated.
 - Sharing Your FindATalk now leads with your conference talks and shows how much of the library you've read. (Website live immediately; the app needs a new build.)
 - When one talk earns several badges, they now share one pop-up and one notification. (Website live immediately; the app needs a new build.)
 - Badges that arrive from another device or a restored backup now say "Earned earlier" instead of showing the day they arrived. (Website live immediately; the app needs a new build.)
+- The privacy policy now says that your My Talk of the Day settings are kept in your account when you're signed in. (Website live immediately; no new build needed.)
 
 ### Fixed
 - Reading a devotional or magazine article now counts even if your phone closes FindATalk while you're reading. Before, that read and its streak day could be lost. (Website live immediately; the app needs a new build.)

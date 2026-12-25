@@ -1,5 +1,7 @@
 import AppIntents
+import Capacitor
 import Foundation
+import UIKit
 
 /// Siri Shortcut (idea 44) — "Hey Siri, give me my Talk of the Day."
 /// Reuses TalkModel.swift's TalkStore verbatim (shared with
@@ -116,6 +118,14 @@ struct TalkOfTheDayIntent: AppIntent {
         // widget and Siri in Settings (special days aren't in the map, so
         // the conference check above and everyone's talk below still apply).
         if let mine = TalkStore.myTalkOfTheDay() {
+            // Home may have been left on everyone's talk, so send the same
+            // link the widget's tap does. Handed straight to Capacitor
+            // (what SceneDelegate does with a real URL): it reaches the page
+            // whether it's running (appUrlOpen) or still loading
+            // (getLaunchUrl). See checkForMyTalkLink() in docs/index.html.
+            if let link = URL(string: "com.captainfun333.findatalk://my-talk") {
+                _ = ApplicationDelegateProxy.shared.application(UIApplication.shared, open: link)
+            }
             let streakClause = currentStreakClause() ?? ""
             return .result(dialog: "Your Talk of the Day is \"\(mine.title)\" by \(mine.speaker).\(streakClause)")
         }
