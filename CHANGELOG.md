@@ -25,6 +25,8 @@ this updated.
 - Badges that arrive from another device or a restored backup now say "Earned earlier" instead of showing the day they arrived. (Website live immediately; the app needs a new build.)
 
 ### Fixed
+- Reading a devotional or magazine article now counts even if your phone closes FindATalk while you're reading. Before, that read and its streak day could be lost. (Website live immediately; the app needs a new build.)
+- On phones, the filter menus no longer run slightly past the edge of their box. (Website live immediately; the app needs a new build.)
 - Restoring a backup no longer sets off badge celebrations for reading you'd already done. (Website live immediately; the app needs a new build.)
 
 ## [1.8.6] — 2026-12-16
