@@ -57,6 +57,58 @@
   } catch(err){ /* ignore — falls back to Brass, the default */ }
 })();
 </script>
+<!-- Idea 64 — text size. Also before first paint, so text never jumps on
+     launch. `text-size-adjust` on <html> scales every px font at once, so
+     no font-size rule needs to know about it. The phone's own text size:
+       - iPhone/iPad ignore it for px text, but -apple-system-body reports it
+         (17px at the default setting).
+       - Android already applies it to px text, and text-size-adjust would
+         multiply on top, so it is measured first and divided back out.
+     Sets data-text="large" from 1.2x for the layout rules (media queries
+     can't see text size), plus capped values for headings, the tab bar, and text inside
+     fixed-size shapes (medals, initials, calendar marks).
+     Computers don't support the property; they have browser zoom. -->
+<script>
+(function(){
+  var root = document.documentElement;
+  var SIZES = { standard:1, large:1.25, xlarge:1.5 };
+  function adjust(v){ root.style.webkitTextSizeAdjust = v; root.style.textSizeAdjust = v; }
+  function measure(css){
+    var el = document.createElement('span');
+    el.style.cssText = 'position:absolute;visibility:hidden;' + css;
+    root.appendChild(el);
+    var px = parseFloat(getComputedStyle(el).fontSize) || 0;
+    root.removeChild(el);
+    return px;
+  }
+  function pct(scale){ return Math.round(scale * 1000) / 10 + '%'; }
+  window.applyTextSize = function(){
+    var choice = null;
+    try { choice = localStorage.getItem('textSize'); } catch(err){ /* ignore — matches the phone */ }
+    try {
+      adjust('');
+      var applied = (measure('font-size:100px') / 100) || 1;
+      var phone = applied;
+      if (window.CSS && CSS.supports && CSS.supports('font', '-apple-system-body')){
+        phone = Math.min(2, Math.max(1, measure('font:-apple-system-body') / 17));
+      }
+      adjust('150%');
+      var supported = measure('font-size:100px') > applied * 120;
+      adjust('');
+      var target = supported ? (SIZES[choice] || phone) : applied;
+      if (supported && (SIZES[choice] || Math.abs(target - applied) > .01)) adjust(pct(target / applied));
+      [['--text-cap-fixed', 1], ['--text-cap-tabs', 1.25], ['--text-cap-heading', 1.5]].forEach(function(c){
+        if (supported && target > c[1]) root.style.setProperty(c[0], pct(c[1] / applied));
+        else root.style.removeProperty(c[0]);
+      });
+      if (target >= 1.2) root.setAttribute('data-text', 'large');
+      else root.removeAttribute('data-text');
+      return { supported:supported, scale:target };
+    } catch(err){ adjust(''); return { supported:false, scale:1 }; }
+  };
+  window.applyTextSize();
+})();
+</script>
 <meta name="theme-color" id="themeColorMeta" content="#f3efe2">
 <!-- Safari Smart App Banner: shows "Open" (app installed) or "View" (App Store)
      for visitors who land on a shared link in the browser. app-argument carries
@@ -807,6 +859,9 @@
   }
   .segmented button[aria-pressed="true"]:hover{ color:var(--on-accent); }
   .segmented button:focus-visible{ outline:2px solid var(--brass-bright); outline-offset:-2px; }
+  /* Two by two (Text Size): the gaps show the line color, so no per-button borders. */
+  .segmented-grid{ display:grid; grid-template-columns:repeat(2, minmax(0, 1fr)); gap:1px; background:var(--line); }
+  .segmented-grid button + button{ border-left:none; }
   /* Web-only Support-the-App picker (see initSupportUI()) — same amount-chip
      styling as docs/donate.html's, since it's the same Stripe-tier picker
      just relocated into this modal instead of a separate page. */
@@ -1487,6 +1542,7 @@
   }
   .narrow-box-header{
     display:flex; align-items:center; justify-content:space-between; gap:8px;
+    flex-wrap:wrap; /* the read-status toggle drops to its own line rather than cutting off the count */
     padding:14px 18px;
     border-bottom:1px solid var(--line);
     border-radius:5px 5px 0 0;
@@ -2945,7 +3001,7 @@
     font-family:'Inter',sans-serif; font-weight:600; font-size:14.5px; color:var(--ink);
   }
   .totd-calendar-grid{
-    display:grid; grid-template-columns:repeat(7, 1fr);
+    display:grid; grid-template-columns:repeat(7, minmax(0, 1fr));
     gap:3px;
   }
   .totd-calendar-dow{
@@ -3453,7 +3509,7 @@
      phone (same "wrap, don't clip" call already made for My Lists row
      names, idea 58) rather than shrinking text to force one line. */
   .settings-danger-row{ display:flex; flex-wrap:wrap; gap:8px; }
-  .settings-danger-row .btn{ flex:0 0 auto; }
+  .settings-danger-row .btn{ flex:0 0 auto; max-width:100%; }
   /* Idea 69 — note-conflict resolution modal. Same family as .modal-copy,
      just a labeled pair of read-only text blocks instead of one
      paragraph. */
@@ -3490,7 +3546,7 @@
     color:var(--ink-soft);
     text-align:center;
   }
-  footer a{ color:var(--burgundy); }
+  footer a{ color:var(--burgundy); overflow-wrap:anywhere; }
   /* Idea 77 — store badge row above the footer text. Badges are the
      stores' own files, unmodified, at one shared height; "coming soon" is
      plain text in the site's own style, never a lookalike badge. */
@@ -3529,6 +3585,60 @@
   }
   .zone-anim-exit{ animation:zoneFadeSlideOut 160ms ease-in forwards; }
   .zone-anim-enter{ animation:zoneFadeSlideIn 200ms ease-out forwards; }
+
+  /* ---------- larger text and narrow screens (idea 64) ----------
+     Last in the sheet so these win at equal specificity. data-text="large"
+     is set by applyTextSize() from 1.2x. Rule of thumb: buttons, labels
+     and numbers wrap; only talk titles and list names may end in "…". */
+  .wrap > .eyebrow{ padding:0 44px; } /* clears the trophy and gear buttons */
+  .page-nav, .totd-calendar-grid{ -webkit-text-size-adjust:var(--text-cap-tabs, inherit); text-size-adjust:var(--text-cap-tabs, inherit); }
+  h1, .modal-header h3, .page-title, .conf-hero strong, .stats-context-row, .segmented-grid button, .ticket h2, .list-item-title{
+    -webkit-text-size-adjust:var(--text-cap-heading, inherit); text-size-adjust:var(--text-cap-heading, inherit);
+  }
+  svg, .modal-back, .live-initial, .plan-card-ring, .star-cluster, .collection-row-delete, .collection-row-edit-cancel, .journey-year-arrow, .celebration-medal .badge-icon{
+    -webkit-text-size-adjust:var(--text-cap-fixed, inherit); text-size-adjust:var(--text-cap-fixed, inherit);
+  }
+  @media (max-width:359px){
+    .wrap > .eyebrow{ letter-spacing:.03em; }
+    .field-pair{ flex-direction:column; gap:14px; }
+    .sort-toggle{ flex-wrap:wrap; justify-content:center; border-radius:18px; max-width:100%; }
+    .collection-row-actions, .list-bulk-bar, .modal-actions, .link-row, .list-item-actions{ flex-wrap:wrap; }
+    .list-item-slot{ flex-basis:100%; justify-content:center; } /* "✓ Read" gets its own line above the buttons */
+    .list-item-slot:not(:has(> :not([hidden]))){ display:none; }
+  }
+  @media (max-width:620px){
+    [data-text="large"] .wrap > .eyebrow{ letter-spacing:.06em; text-wrap:balance; -webkit-text-size-adjust:var(--text-cap-heading, inherit); text-size-adjust:var(--text-cap-heading, inherit); }
+    [data-text="large"] .wrap > .eyebrow br{ display:none; }
+    [data-text="large"] .list-item-actions{ flex-wrap:wrap; }
+    [data-text="large"] .list-item-slot{ flex-basis:100%; justify-content:center; }
+    [data-text="large"] .list-item-slot:not(:has(> :not([hidden]))){ display:none; }
+  }
+  [data-text="large"] .btn{ text-align:center; }
+  [data-text="large"] .page-nav .nav-tab{ padding-left:0; padding-right:0; letter-spacing:0; }
+  [data-text="large"] .field-pair{ flex-direction:column; gap:14px; }
+  [data-text="large"] :is(.page-header, .filters-actions, .list-bulk-bar, .list-pagination, .list-size-row, .list-size-options, .modal-actions, .cfm-header-actions, .collections-backup-row){ flex-wrap:wrap; }
+  [data-text="large"] .list-size-options{ justify-content:center; }
+  [data-text="large"] :is(.sort-toggle, .totd-view-toggle){ flex-wrap:wrap; justify-content:center; border-radius:18px; max-width:100%; }
+  [data-text="large"] .my-totd-summary-text{ white-space:normal; }
+  [data-text="large"] .totd-view-toggle button{ height:auto; min-height:26px; padding-top:4px; padding-bottom:4px; }
+  [data-text="large"] .ms-trigger-text{ white-space:normal; }
+  [data-text="large"] :is(.list-item-title, .ticket h2){ overflow-wrap:anywhere; hyphens:auto; -webkit-hyphens:auto; }
+  [data-text="large"] .ticket{ padding-left:22px; padding-right:22px; }
+  [data-text="large"] .list-item{ padding-left:20px; padding-right:20px; }
+  [data-text="large"] .collection-row-actions{ flex-wrap:wrap; }
+  [data-text="large"] .plan-pill{ height:auto; min-height:26px; padding-top:3px; padding-bottom:3px; }
+  [data-text="large"] .streak-badge{ white-space:normal; text-align:center; border-radius:18px; }
+  [data-text="large"] .segmented:not(.segmented-grid){ flex-wrap:wrap; gap:1px; background:var(--line); }
+  [data-text="large"] .segmented:not(.segmented-grid) button{ flex:1 1 auto; border-left:none; }
+  [data-text="large"] .notif-detail .settings-row{ flex-wrap:wrap; gap:6px 16px; }
+  [data-text="large"] select.reminder-time-input{ max-width:100%; }
+  [data-text="large"] :is(.conf-row-line, .link-row, .medal-section-head, .live-member-row){ flex-wrap:wrap; }
+  [data-text="large"] .live-member-text{ flex-basis:calc(100% - 60px); }
+  [data-text="large"] .live-member-remove{ margin-left:auto; }
+  [data-text="large"] .celebration-medals:not(.is-single) .celebration-medal{ width:min-content; min-width:84px; }
+  [data-text="large"] .modal-overlay{ padding:12px; }
+  [data-text="large"] .modal-header:has(.notif-back){ flex-wrap:wrap; }
+  [data-text="large"] .modal-header:has(.notif-back) h3{ order:1; flex-basis:100%; }
 
   @media (prefers-reduced-motion: reduce){
     .ticket, #drawBtn{ transition:none; }
@@ -3591,7 +3701,7 @@
     </div>
   </div>
 
-  <div class="eyebrow">From General Conference of<br>The Church of Jesus Christ<br>of Latter-day Saints</div>
+  <div class="eyebrow">From General Conference of <br>The Church of Jesus Christ <br>of Latter-day Saints</div>
   <h1>FindATalk</h1>
 
   <!-- Idea 54 — the star at the center of the divider is a secret: click
@@ -4438,6 +4548,19 @@
           <button type="button" data-theme-choice="dark" aria-pressed="false">Dark</button>
           <button type="button" data-theme-choice="system" aria-pressed="false">System</button>
         </div>
+      </div>
+
+      <!-- Idea 64 — hidden where the browser can't scale text (computers);
+           see initTextSizeSetting(). -->
+      <div class="settings-section" id="textSizeSection" hidden>
+        <p class="settings-label">Text Size</p>
+        <div class="segmented segmented-grid" role="group" aria-label="Text Size">
+          <button type="button" data-text-size-choice="match" aria-pressed="true">Match <span class="this-device">Phone</span></button>
+          <button type="button" data-text-size-choice="standard" aria-pressed="false">Standard</button>
+          <button type="button" data-text-size-choice="large" aria-pressed="false">Large</button>
+          <button type="button" data-text-size-choice="xlarge" aria-pressed="false">Extra Large</button>
+        </div>
+        <p class="settings-sub">Match <span class="this-device">Phone</span> uses the text size set on your <span class="this-device-lower">phone</span>.</p>
       </div>
 
       <div class="settings-section">
@@ -5569,6 +5692,45 @@ if (window.matchMedia){
     if (!getStoredTheme()) updateThemeToggleUI();
   });
 }
+
+/* ---------------------------------------------------------------
+   Text Size (idea 64). The scaling itself is applyTextSize() in <head>;
+   this only wires up the choice. Kept per device like Appearance: not
+   synced and not in backups, since a phone and a tablet often need
+   different sizes. No stored value means "match the phone".
+------------------------------------------------------------------*/
+const TEXT_SIZE_KEY = 'textSize';
+function updateTextSizeUI(){
+  let choice = null;
+  try { choice = localStorage.getItem(TEXT_SIZE_KEY); } catch(err){ /* ignore */ }
+  if (!['standard','large','xlarge'].includes(choice)) choice = 'match';
+  document.querySelectorAll('[data-text-size-choice]').forEach((btn)=>{
+    btn.setAttribute('aria-pressed', String(btn.dataset.textSizeChoice === choice));
+  });
+}
+(function initTextSizeSetting(){
+  document.getElementById('textSizeSection').hidden = !window.applyTextSize().supported;
+  const ua = navigator.userAgent;
+  const isIPad = /iPad/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1);
+  const device = isIPad ? 'iPad' : (/Android/.test(ua) && !/Mobile/.test(ua)) ? 'Tablet' : 'Phone';
+  document.querySelectorAll('.this-device').forEach((el)=>{ el.textContent = device; });
+  document.querySelectorAll('.this-device-lower').forEach((el)=>{ el.textContent = isIPad ? device : device.toLowerCase(); });
+  document.querySelectorAll('[data-text-size-choice]').forEach((btn)=>{
+    btn.addEventListener('click', ()=>{
+      const choice = btn.dataset.textSizeChoice;
+      try {
+        if (choice === 'match') localStorage.removeItem(TEXT_SIZE_KEY);
+        else localStorage.setItem(TEXT_SIZE_KEY, choice);
+      } catch(err){ /* ignore */ }
+      window.applyTextSize();
+      updateTextSizeUI();
+      btn.scrollIntoView({ block:'nearest' }); // the text above just changed height
+    });
+  });
+  updateTextSizeUI();
+  // Back from the phone's own Settings, where the size may have changed.
+  document.addEventListener('visibilitychange', ()=>{ if (!document.hidden) window.applyTextSize(); });
+})();
 
 /* ---------------------------------------------------------------
    Color Palette. Independent of the Appearance/dark-mode logic above —

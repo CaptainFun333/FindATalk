@@ -457,8 +457,17 @@ served live at findatalk.com; this one should never be public.
   conversion needed.** Works in the iPhone, iPad and Android apps (needs the
   `-webkit-` prefix on Apple). On Android it multiplies on top of the system
   text size, so divide that out. `font:-apple-system-body` gives the
-  iPhone's own text size (17px is the default). Plan:
-  `specs/64-larger-text.md`.
+  iPhone's own text size (17px is the default). See `applyTextSize()`.
+- **iPad ignores `text-size-adjust` in desktop content mode, which is
+  WKWebView's default on larger iPads** (the user agent says "Macintosh").
+  `getComputedStyle` returns `auto` and nothing scales; an iPad mini in
+  mobile mode does scale, so a test on one iPad proves nothing about another.
+  Fixed with `ios.preferredContentMode: "mobile"` in `capacitor.config.json`;
+  needs `npx cap copy ios` and a build. Safari on iPad stays unsupported.
+- **`text-size-adjust` percentages don't compound.** A child's own value
+  replaces the inherited one, which is how `--text-cap-*` holds icons and
+  headings back. On Android each cap must also be divided by the system
+  text size.
 - **A pill button row can "fit" by total width and still visibly wrap
   each button's own text into two lines** (idea 78, adding a third
   button to `.sort-toggle`/`.list-size-options` rows): with no

@@ -9,7 +9,10 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.graphics.Color;
+import android.os.Bundle;
+import android.util.DisplayMetrics;
 import android.util.Log;
+import android.util.TypedValue;
 import android.widget.RemoteViews;
 
 import org.json.JSONArray;
@@ -230,6 +233,41 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
             AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), midnightAlarmPendingIntent(context));
     }
 
+    @Override
+    public void onAppWidgetOptionsChanged(Context context, AppWidgetManager appWidgetManager, int appWidgetId, Bundle newOptions) {
+        // Resized: the room for larger text changed (see fitTextToHeight()).
+        updateWidget(context, appWidgetManager, appWidgetId);
+    }
+
+    /**
+     * Idea 64 — the rows follow the phone's text size, but the widget's
+     * height doesn't, so at 2x a one-row widget cut off the speaker. Lets
+     * text grow only as far as this widget's height has room for. At the
+     * standard text size nothing changes: the layout's own sizes stand.
+     */
+    private void fitTextToHeight(Context context, AppWidgetManager manager, int appWidgetId, RemoteViews views, boolean hasStreak) {
+        int height = manager.getAppWidgetOptions(appWidgetId).getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT, 0);
+        // Padding and row gaps, then the rows' line heights, from
+        // widget_talk_of_day.xml at 1x. Keep in step with it.
+        float gaps = hasStreak ? 25f : 23f;
+        float rows = hasStreak ? 59f : 47f;
+        float limit = height > 0 ? Math.max(1f, (height - gaps) / rows) : 1f;
+        fitText(context, views, R.id.widget_eyebrow, 11f, limit);
+        fitText(context, views, R.id.widget_title, 13f, limit);
+        fitText(context, views, R.id.widget_speaker, 11f, limit);
+        fitText(context, views, R.id.widget_streak, 10.5f, limit);
+    }
+
+    private static void fitText(Context context, RemoteViews views, int viewId, float sp, float limit) {
+        DisplayMetrics metrics = context.getResources().getDisplayMetrics();
+        float wanted = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, metrics) / metrics.density;
+        if (wanted > sp * limit) {
+            views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_DIP, sp * limit);
+        } else {
+            views.setTextViewTextSize(viewId, TypedValue.COMPLEX_UNIT_SP, sp);
+        }
+    }
+
     private void updateWidget(Context context, AppWidgetManager appWidgetManager, int appWidgetId) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.widget_talk_of_day);
         Talk pick = null;
@@ -258,6 +296,7 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
         } else {
             views.setViewVisibility(R.id.widget_streak, android.view.View.GONE);
         }
+        fitTextToHeight(context, appWidgetManager, appWidgetId, views, streakText != null);
 
         // Idea 87 — on a General Conference day there is no Talk of the
         // Day (talkOfTheDay() returns null by design). Show the same two

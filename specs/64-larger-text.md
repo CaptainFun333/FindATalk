@@ -1,7 +1,16 @@
 # 64 — Larger text
 
-Build spec, written 2026-12-24. Nothing here is built yet. Target: the
-release that carries ideas 97–100.
+Build spec, written 2026-12-24. **Built 2026-12-24 on `test/ideas-97-100`,
+not released.** Still to do: try it on a real iPhone and a real Android
+phone. Target: the release that carries ideas 97–100.
+
+**What's New wording:** "FindATalk now follows your phone's text size. Want
+something different here? Choose Standard, Large or Extra Large under Text
+Size in Settings."
+
+Two changes from the plan: the iPad app needed a setting to use the mobile
+version of its page (see `ENGINEERING_NOTES.md`), and Android widget text now
+stops growing when the widget runs out of height.
 
 ## Why
 

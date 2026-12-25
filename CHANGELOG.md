@@ -15,6 +15,8 @@ this updated.
 - **Conferences Completed** in Your FindATalk: see how many General Conferences you've read every talk of, which ones you're closest to finishing, and exactly which talks are left. (Website live immediately; the app needs a new build.)
 - Many more badges, so the next one is never far off. Talks Read and Days in a Row have new steps in between, and there's a new kind, **Total Days**, which counts every day you've studied and never resets. You'll already have any you've passed. (Website live immediately; the app needs a new build.)
 - Finishing every talk in a conference now gets a little celebration, and you can share it, then or later from that conference's page. (Website live immediately; the app needs a new build.)
+- FindATalk now follows your phone's text size. If you've made text larger on your iPhone or iPad, it's larger here too. (iPhone and iPad apps; needs the new build.)
+- **Text Size** in Settings: choose Match Phone, Standard, Large or Extra Large, just for FindATalk. (Website live immediately on phones and tablets; the app needs a new build.)
 
 ### Changed
 - **My Badges** has a new look: medals in two groups with your progress to the next one. Tap Days in a Row to switch to Total Days, or tap any medal to see when you earned it and share it. (Website live immediately; the app needs a new build.)
@@ -27,6 +29,8 @@ this updated.
 ### Fixed
 - Reading a devotional or magazine article now counts even if your phone closes FindATalk while you're reading. Before, that read and its streak day could be lost. (Website live immediately; the app needs a new build.)
 - On phones, the filter menus no longer run slightly past the edge of their box. (Website live immediately; the app needs a new build.)
+- With larger text or a small screen, headings, buttons and labels no longer overlap, get cut off or run off the edge. (Website live immediately; the app needs a new build.)
+- The Android widget no longer cuts off the speaker's name when your phone's text is set very large. (Android app; needs the new build.)
 - Closing the share screen without sharing no longer opens a second one. (iPhone, iPad and Android apps; needs the new build.)
 - On Android, the home-screen widget goes back to the Talk of the Day after General Conference weekend, instead of possibly still showing the conference question. (Android only; needs the new build.)
 - Restoring a backup no longer sets off badge celebrations for reading you'd already done. (Website live immediately; the app needs a new build.)

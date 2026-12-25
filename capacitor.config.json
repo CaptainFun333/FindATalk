@@ -2,6 +2,9 @@
   "appId": "com.captainfun333.findatalk",
   "appName": "FindATalk",
   "webDir": "docs",
+  "ios": {
+    "preferredContentMode": "mobile"
+  },
   "plugins": {
     "FirebaseAuthentication": {
       "skipNativeAuth": false,
