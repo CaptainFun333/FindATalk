@@ -5,6 +5,12 @@ The full answers for Apple's **App Privacy** questionnaire and Google's
 sync, shared lists, tips, and the anonymous daily read counter added in
 1.8.6. Both forms should match `docs/privacy.html` (findatalk.com/privacy.html).
 
+**1.9.0 (2026-12-25): no change to either form.** Signed-in people's My Talk of
+the Day settings (chosen filters and that day's talk) now sync to their account.
+That falls under **Other User Content** / **Other user-generated content**, which
+both forms already list. privacy.html names it, and has to be live (this branch
+merged) by the time 1.9.0 is.
+
 **What's new in 1.8.6:** only the anonymous daily count. Every install, signed
 in or not, sends the date, a first-read-of-the-day flag, and once a day
 whether the read talk was the Talk of the Day. No account, device ID or talk
@@ -34,7 +40,7 @@ counts as a service provider, not "sharing."
 | Contact Info → **Name** | Name from Google/Apple sign-in, or the display name chosen for a shared list | App Functionality | Yes | No |
 | Identifiers → **User ID** | The Firebase account ID that keys a person's synced data | App Functionality | Yes | No |
 | Purchases → **Purchase History** | A record that a tip went through (amount and year) for the thank-you badge | App Functionality | Yes | No |
-| User Content → **Other User Content** | Notes, lists, favorites, study plan settings | App Functionality | Yes | No |
+| User Content → **Other User Content** | Notes, lists, favorites, study plan settings, My Talk of the Day settings | App Functionality | Yes | No |
 | Usage Data → **Product Interaction** | Reading history, read marks, streak and study days (signed in); **new: the anonymous daily read count** (everyone) | App Functionality, **Analytics (new)** | Yes | No |
 
 Notes on the judgment calls:
