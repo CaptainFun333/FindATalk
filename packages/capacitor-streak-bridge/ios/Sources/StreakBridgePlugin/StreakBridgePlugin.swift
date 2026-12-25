@@ -37,6 +37,7 @@ public class StreakBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "setThemePreference", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setPalettePreference", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "setTalks", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "setMyTotd", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "refreshWidget", returnType: CAPPluginReturnPromise)
     ]
 
@@ -55,6 +56,10 @@ public class StreakBridgePlugin: CAPPlugin, CAPBridgedPlugin {
 
     // Must match TalkStore.mirroredTalks() in TalkModel.swift.
     static let talksFileName = "talks.json"
+
+    // Must match MY_TOTD_NATIVE_KEY in docs/index.html and
+    // TalkStore.myTotdKey in TalkModel.swift (idea 97).
+    static let myTotdKey = "findATalkMyTotd"
 
     // Must match the `kind` in TalkOfDayWidget.swift.
     static let widgetKind = "TalkOfDayWidget"
@@ -97,6 +102,21 @@ public class StreakBridgePlugin: CAPPlugin, CAPBridgedPlugin {
         } catch {
             call.reject("Could not write talks: \(error.localizedDescription)")
         }
+    }
+
+    /// Idea 97 — My Talk of the Day. The app works out the next 30 days of
+    /// picks itself and sends them here as
+    /// `{mode: "mine"|"official", days: {"yyyy-mm-dd": [key, title, speaker]}}`
+    /// (see mirrorMyTotdToNative() in docs/index.html), so the widget and
+    /// Siri never re-implement the algorithm. Small, so UserDefaults is fine.
+    /// The reload is a separate refreshWidget() call, as for the others.
+    @objc func setMyTotd(_ call: CAPPluginCall) {
+        guard let json = call.getString("json") else {
+            call.reject("Missing json")
+            return
+        }
+        UserDefaults(suiteName: StreakBridgePlugin.appGroupID)?.set(json, forKey: StreakBridgePlugin.myTotdKey)
+        call.resolve()
     }
 
     /// Mirrors an explicit light/dark choice from the in-app toggle so the

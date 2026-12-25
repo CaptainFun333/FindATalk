@@ -112,6 +112,13 @@ struct TalkOfTheDayIntent: AppIntent {
             let streakClause = currentStreakClause() ?? ""
             return .result(dialog: "It's General Conference today, so there's no Talk of the Day. Are you participating? Open FindATalk to count it toward your streak.\(streakClause)")
         }
+        // Idea 97 — the person's own daily pick, when they chose it for the
+        // widget and Siri in Settings (special days aren't in the map, so
+        // the conference check above and everyone's talk below still apply).
+        if let mine = TalkStore.myTalkOfTheDay() {
+            let streakClause = currentStreakClause() ?? ""
+            return .result(dialog: "Your Talk of the Day is \"\(mine.title)\" by \(mine.speaker).\(streakClause)")
+        }
         let bundled = loadBundledTalkData()
         let mirrored = TalkStore.mirroredTalks()
         let talks = mirrored.count > bundled.count ? mirrored : bundled

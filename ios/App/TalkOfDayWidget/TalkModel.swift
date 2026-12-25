@@ -160,6 +160,37 @@ enum TalkStore {
         }
     }
 
+    /// Must match StreakBridgePlugin.myTotdKey and MY_TOTD_NATIVE_KEY in
+    /// docs/index.html.
+    static let myTotdKey = "findATalkMyTotd"
+
+    /// Idea 97 — today's My Talk of the Day, or nil to show everyone's.
+    /// The app works out the next 30 days itself and mirrors them as
+    /// `{mode: "mine"|"official", days: {"yyyy-mm-dd": [key, title, speaker]}}`
+    /// (mirrorMyTotdToNative() in docs/index.html) — this never re-implements
+    /// the pick. nil when the person chose everyone's talk for the widget
+    /// and Siri, on special days (the app leaves them out of `days`), past
+    /// the end of the map, or before the app has mirrored one. The Talk it
+    /// returns carries only title and speaker (keys can be devotionals,
+    /// which have no Gospel Library conference URL); tapping opens the app.
+    static func myTalkOfTheDay(date: Date = Date()) -> Talk? {
+        guard let raw = UserDefaults(suiteName: "group.com.captainfun333.findatalk")?.string(forKey: myTotdKey),
+              let data = raw.data(using: .utf8),
+              let root = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              root["mode"] as? String == "mine",
+              let days = root["days"] as? [String: [String]] else {
+            return nil
+        }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = TimeZone.current
+        let c = calendar.dateComponents([.year, .month, .day], from: date)
+        let dateKey = String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
+        guard let row = days[dateKey], row.count >= 3 else { return nil }
+        let parts = row[0].split(separator: "|", maxSplits: 2).map(String.init)
+        guard parts.count == 3, let year = Int(parts[0]) else { return nil }
+        return Talk(title: row[1], speaker: row[2], year: year, month: parts[1], urlSlug: parts[2], topics: [])
+    }
+
     /// Port of isConferenceDay() in docs/index.html — keep in sync (and
     /// with ConferenceWeekend.java and functions/totd.js). General
     /// Conference is the first Sunday of April and of October plus the

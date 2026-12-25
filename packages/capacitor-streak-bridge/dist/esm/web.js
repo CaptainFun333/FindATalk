@@ -11,6 +11,9 @@ export class StreakBridgeWeb extends WebPlugin {
     async setTalks(_options) {
         // no-op on web
     }
+    async setMyTotd(_options) {
+        // no-op on web
+    }
     async setThemePreference(_options) {
         // no-op on web
     }

@@ -239,6 +239,8 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
             Log.e(TAG, "Failed to compute Talk of the Day", e);
         }
 
+        String[] myPick = myTalkOfTheDay(context);
+
         String streakText = streakText(context);
         if (streakText != null) {
             views.setTextViewText(R.id.widget_streak, streakText);
@@ -267,6 +269,14 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
                 views.setViewVisibility(R.id.widget_speaker, android.view.View.GONE);
                 views.setViewVisibility(R.id.widget_conference_question, android.view.View.VISIBLE);
             }
+        } else if (myPick != null) {
+            // Idea 97 — the person chose "My Talk of the Day" for the
+            // widget in the app's Settings. Special days never get here:
+            // the app leaves them out of the map, so the shared pick below
+            // shows instead.
+            views.setTextViewText(R.id.widget_eyebrow, context.getString(R.string.widget_eyebrow_mine));
+            views.setTextViewText(R.id.widget_title, myPick[0]);
+            views.setTextViewText(R.id.widget_speaker, myPick[1]);
         } else if (pick != null) {
             views.setTextViewText(R.id.widget_title, pick.title);
             views.setTextViewText(R.id.widget_speaker, pick.speaker);
@@ -288,6 +298,15 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
         // Tells MainActivity to reset the WebView back to Home instead of
         // resuming wherever it was left — see maybeGoHome() there.
         launchIntent.putExtra(MainActivity.EXTRA_OPEN_HOME, true);
+        if (myPick != null) {
+            // Lands the app on Home's My Talks side. Sent as a VIEW of the
+            // app's own URL (not an extra) so @capacitor/app hands it to
+            // the page both ways: getLaunchUrl() on a cold start and
+            // appUrlOpen when the app is already running — see
+            // checkForMyTalkLink() in docs/index.html.
+            launchIntent.setAction(Intent.ACTION_VIEW);
+            launchIntent.setData(android.net.Uri.parse(MY_TOTD_LINK));
+        }
         PendingIntent pendingIntent = PendingIntent.getActivity(
             context,
             appWidgetId,
@@ -306,6 +325,37 @@ public class TalkOfDayWidgetProvider extends AppWidgetProvider {
     // both names in sync if that ever changes.
     private static final String STREAK_PREFS_NAME = "CapacitorStorage";
     private static final String STREAK_KEY = "findATalkStreak";
+
+    // Idea 97 — written by mirrorMyTotdToNative() in docs/index.html:
+    // {"mode":"mine"|"official","days":{"yyyy-MM-dd":[key,title,speaker]}},
+    // the next 30 days of the person's own picks, worked out by the app so
+    // the widget never has to port the pick algorithm.
+    private static final String MY_TOTD_KEY = "findATalkMyTotd";
+    private static final String MY_TOTD_LINK = "com.captainfun333.findatalk://my-talk";
+
+    /** {title, speaker} of today's My Talk of the Day, or null when the
+        widget should show everyone's Talk of the Day: the person didn't
+        choose "mine", today isn't in the map (a special day, or the app
+        hasn't been opened for 30 days), or nothing can be read. */
+    private String[] myTalkOfTheDay(Context context) {
+        try {
+            SharedPreferences prefs = context.getSharedPreferences(STREAK_PREFS_NAME, Context.MODE_PRIVATE);
+            String raw = prefs.getString(MY_TOTD_KEY, null);
+            if (raw == null) return null;
+            JSONObject obj = new JSONObject(raw);
+            if (!"mine".equals(obj.optString("mode"))) return null;
+            JSONObject days = obj.optJSONObject("days");
+            if (days == null) return null;
+            JSONArray row = days.optJSONArray(dateSeed(Calendar.getInstance()));
+            if (row == null || row.length() < 3) return null;
+            String title = row.optString(1, "");
+            if (title.isEmpty()) return null;
+            return new String[] { title, row.optString(2, "") };
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to read My Talk of the Day", e);
+            return null;
+        }
+    }
 
     /** Read-only mirror of renderStreak()'s text in docs/index.html —
         this only displays whatever the app last wrote, it never advances
