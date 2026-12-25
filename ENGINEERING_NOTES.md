@@ -452,9 +452,13 @@ served live at findatalk.com; this one should never be public.
   WKWebView ignores Dynamic Type for `px` (default and the largest
   accessibility size render the same). What does change the iPhone app is
   Display Zoom > Larger Text, which makes the screen narrower (320px on
-  many iPhones). Test layouts at 320px and at Android 1.5x or more. A Text Size
-  setting (idea 64) needs px to rem first, and on Android must not
-  multiply on top of the system scale.
+  many iPhones). Test layouts at 320px and at Android 1.5x or more.
+- **`text-size-adjust` on `<html>` scales all `px` text at once; no rem
+  conversion needed.** Works in the iPhone, iPad and Android apps (needs the
+  `-webkit-` prefix on Apple). On Android it multiplies on top of the system
+  text size, so divide that out. `font:-apple-system-body` gives the
+  iPhone's own text size (17px is the default). Plan:
+  `specs/64-larger-text.md`.
 - **A pill button row can "fit" by total width and still visibly wrap
   each button's own text into two lines** (idea 78, adding a third
   button to `.sort-toggle`/`.list-size-options` rows): with no

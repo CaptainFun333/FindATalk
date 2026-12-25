@@ -38,7 +38,7 @@ promise of what ships next. Grouped by status, most active first:
 47. **Different languages** — open, scoping done
 52. **"Conference Radio" continuous playback** — open, exploratory
 53. **Pre-1971 talks as an advanced filter** — open, exploratory
-64. **Larger-text/accessibility view** — open
+64. **Larger-text/accessibility view** — planned (2026-12-24, for the release with ideas 97–100: follow the phone's text size, a Text Size setting, and layout fixes; spec in `specs/64-larger-text.md`; not built)
 66. **Custom Firebase Auth domain branding** — open, low priority
 83. **Shorter list-share links** — built 2026-11-16 (packed `l=` param, old `list=` links still parse; Firestore short links not built) (analysis 2026-10-01; recommended: base-62 packed talk positions, no commas, ~half the length, old links still work; optional cap on name length; a Firestore short link like findatalk.com/l/abc123 is the only way to get tiny links but adds a backend + privacy disclosure)
 88. **Study plans** — in progress on the `study-plans` branch (2026-10-19): My order, personal plans, the finish badge, plan reminders and shared plans are all built; waiting on a `firebase deploy` and new app builds. Any list can become a plan: your own order, a finish date or a pace, a "Plan" check separate from Read ×N, slender cards on Home, a daily reminder that names the next talk in place of the Talk of the Day reminder, shared family/ward plans with one combined "Together" number, and a shareable finish badge on the list's page (not in the trophy drawer). Full spec: `specs/88-study-plans.md`; mockup: https://claude.ai/artifact/Q3SgCFkNB39FqxbdQpZmdr
